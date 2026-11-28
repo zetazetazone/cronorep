@@ -53,9 +53,9 @@ import coil.compose.AsyncImage
 import coil.decode.ImageDecoderDecoder
 import kotlinx.coroutines.delay
 
-private val Green = Color(0xFF4ADE80)
-private val Orange = Color(0xFFFB923C)
-private val Dim = Color(0xFF9CA3AF)
+internal val Green = Color(0xFF4ADE80)
+internal val Orange = Color(0xFFFB923C)
+internal val Dim = Color(0xFF9CA3AF)
 
 /** Shown on the paywall. The same address is in the Play Console listing. */
 private const val privacyPolicyUrl = "enautomatico.online/cronorep/privacy"
@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
         // The screen stays on, so one tap always restarts the timer.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         RestTimer.load(this)
+        Workouts.load(this)
         Trial.load(this)
         Billing.init(this)
         // A new install gets the used trial time back from the server. A paid user needs no guard.
@@ -81,23 +82,31 @@ class MainActivity : ComponentActivity() {
             SideEffect { applyDim(Look.settings.saveBattery) }
             MaterialTheme {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
+                var showStats by rememberSaveable { mutableStateOf(false) }
                 var showPaywall by rememberSaveable { mutableStateOf(previewPaywall) }
+                val startRest: (Boolean) -> Unit = { long ->
+                    Trial.flush(this)
+                    if (isLocked()) showPaywall = true else restartTimer(long)
+                }
                 if (showPaywall && !Billing.unlocked) {
                     BackHandler { showPaywall = false }
                     PaywallScreen(onUnlock = { Billing.buy(this) })
+                } else if (showStats) {
+                    // Opened from the timer screen or from the settings. Back goes to that screen.
+                    BackHandler { showStats = false }
+                    StatsScreen(onFinish = { finishWorkout() }, onDone = { showStats = false })
                 } else if (showSettings) {
                     BackHandler { showSettings = false }
-                    SettingsScreen(onDone = { showSettings = false })
+                    SettingsScreen(onDone = { showSettings = false }, onStats = { showStats = true })
                 } else {
                     TimerScreen(
-                        onTap = {
-                            Trial.flush(this)
-                            if (isLocked()) showPaywall = true else restartTimer()
-                        },
+                        onTap = { startRest(false) },
+                        onLongRest = { startRest(true) },
                         onLongPress = {
                             Trial.flush(this)
                             showSettings = true
                         },
+                        onStats = { showStats = true },
                     )
                 }
             }
@@ -127,23 +136,42 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun restartTimer() {
-        RestTimer.runSeconds = RestTimer.restSeconds
+    private fun restartTimer(long: Boolean) {
+        RestTimer.runSeconds = if (long) RestTimer.longRestSeconds else RestTimer.restSeconds
         RestTimer.startedAt = SystemClock.elapsedRealtime()
         RestTimerService.start(this, RestTimer.runSeconds * 1000L)
+        Workouts.onRestTap(this, RestTimer.runSeconds * 1000L, long)
         Trial.startCounting()
         Look.onTimerStart()
         // Short tick: the tap worked.
         getSystemService(Vibrator::class.java)
             .vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))
     }
+
+    /** Saves the open workout and goes back to the idle timer. */
+    private fun finishWorkout() {
+        Workouts.finish(this)
+        RestTimerService.stop(this)
+        RestTimer.startedAt = 0L
+        Trial.stopCounting(this)
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TimerScreen(onTap: () -> Unit, onLongPress: () -> Unit) {
+private fun TimerScreen(
+    onTap: () -> Unit,
+    onLongRest: () -> Unit,
+    onLongPress: () -> Unit,
+    onStats: () -> Unit,
+) {
     val startedAt = RestTimer.startedAt
     val look = Look.settings
+    val workout = Workouts.active
+    // LONG and END while a workout is open. STATS when there is a log to show.
+    val showButtons = !look.minimalist && (workout != null || Workouts.history.isNotEmpty())
+    // The text moves up, so the buttons fit under it on a round screen.
+    val textShift = if (showButtons) 34.dp else 0.dp
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
 
     LaunchedEffect(startedAt, look.saveBattery) {
@@ -175,7 +203,8 @@ private fun TimerScreen(onTap: () -> Unit, onLongPress: () -> Unit) {
         }
 
         // A new install, before any trial use: say at once that the trial time goes to our server.
-        if (!Billing.unlocked && Trial.usedMs == 0L) {
+        // The buttons use the same place, so the note shows only without them.
+        if (!Billing.unlocked && Trial.usedMs == 0L && !showButtons) {
             Text(
                 Trial.SERVER_NOTE,
                 color = Dim,
@@ -186,7 +215,10 @@ private fun TimerScreen(onTap: () -> Unit, onLongPress: () -> Unit) {
         }
 
         if (startedAt == 0L) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = Modifier.padding(bottom = textShift),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Text("TAP TO START", color = Green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text(formatTime(RestTimer.restSeconds.toLong()), color = Color.White, fontSize = 44.sp)
@@ -208,7 +240,10 @@ private fun TimerScreen(onTap: () -> Unit, onLongPress: () -> Unit) {
                 )
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = Modifier.padding(bottom = textShift),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 if (resting) {
                     val remainingSeconds = (totalMs - elapsedMs + 999) / 1000
                     Text("REST", color = Green, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -218,9 +253,20 @@ private fun TimerScreen(onTap: () -> Unit, onLongPress: () -> Unit) {
                     Text("+" + formatTime((elapsedMs - totalMs) / 1000), color = Orange, fontSize = 52.sp)
                 }
                 if (!look.minimalist) {
-                    Text("total " + formatTime(elapsedMs / 1000), color = Dim, fontSize = 13.sp)
+                    // During the rest: the set that is done. After the rest end: the next set.
+                    val set = workout?.let { "set ${if (resting) it.setNumber else it.setNumber + 1} · " } ?: ""
+                    Text(set + "total " + formatTime(elapsedMs / 1000), color = Dim, fontSize = 13.sp)
                 }
             }
+        }
+
+        if (showButtons) {
+            WorkoutButtons(
+                workoutOpen = workout != null,
+                onLongRest = onLongRest,
+                onStats = onStats,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp),
+            )
         }
     }
 }
@@ -260,13 +306,14 @@ private fun DarkLayer() {
 }
 
 @Composable
-private fun SettingsScreen(onDone: () -> Unit) {
+private fun SettingsScreen(onDone: () -> Unit, onStats: () -> Unit) {
     val context = LocalContext.current
     val trialCode = remember { TrialSync.shortCode(context) }
     // Page 0: the +/- control. Page 1 (swipe): the preset bubbles. Page 2: the look.
+    // Page 3: the long rest time and the stats.
     // Each page fills the screen, so its content is always in the center.
     VerticalPager(
-        state = rememberPagerState(pageCount = { 3 }),
+        state = rememberPagerState(pageCount = { 4 }),
         modifier = Modifier.fillMaxSize().background(Color.Black),
     ) { page ->
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -342,8 +389,10 @@ private fun SettingsScreen(onDone: () -> Unit) {
                         }
                     }
                 }
-            } else {
+            } else if (page == 2) {
                 LookPage()
+            } else {
+                WorkoutPage(onStats)
             }
         }
     }

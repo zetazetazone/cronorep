@@ -45,7 +45,8 @@ the time of the last tap plus the rest time of that tap.
    The rest time that already passed stays in the rest total of the set.
 4. **Long rest tap.** The same as rules 2 and 3, but the rest uses the long
    rest time and the set gets the mark "long rest". A set with this mark is
-   the last set of an exercise.
+   the last set of an exercise. The last tap decides: a normal tap during a
+   long rest starts a normal rest and removes the mark.
 5. **End (manual finish).** During a rest: the set keeps the rest time that
    passed. After the rest end: the time since the rest end is saved as one
    last set (the user did the last set and pressed End, not a rest tap).
@@ -74,16 +75,20 @@ The log keeps the newest 100 workouts.
 ### Timer screen (all three apps)
 
 - While a workout is open, two small buttons show at the bottom:
-  **Long 3:00** (the configured long rest time) and **End**.
+  **LONG** and **END** on the watches, **Long rest 3:00** (the configured
+  long rest time) and **End** on the phone.
 - **Long** starts a long rest. The app plays the same tick as a normal tap.
 - **End** opens the stats page. The stats page shows the open workout with a
   **Finish workout** button. So a wrong tap on End does no damage.
 - The dim line under the time shows the set number: `set 3 · total 1:42`.
-- When no workout is open, one small **Stats** button shows at the bottom of
+  During the rest it is the set that is done. After the rest end it is the
+  next set.
+- When no workout is open, one small **STATS** button shows at the bottom of
   the watch screens, if the log is not empty. The phone app always shows a
   **Stats** button at the top left.
-- **Minimalist mode hides these buttons** on the timer screen. The stats page
-  is then reached from the settings.
+- **Minimalist mode hides these buttons** on the timer screen. On the watches
+  the stats page is then reached from the settings. The **Stats** button of
+  the phone app stays, as the Settings button does.
 - A tap on a button does not start a rest. A tap anywhere else still does.
 - The trial server note at the bottom shows only when no button row shows.
 
@@ -96,10 +101,12 @@ From top to bottom:
    puts the workout at the top of the list.
 2. **Last 7 days:** number of workouts, total work time, total rest time.
 3. **Workouts**, newest first. One row each: date and start time, duration,
-   sets, exercises, work time, rest time.
+   sets, exercises, work time, rest time. The Wear OS page shows the newest
+   20, so the list stays short on the watch.
 4. A tap on a row opens the **sets list** of that workout: set number, work
    time, rest time. A long rest shows in orange.
-5. Empty log: "No workouts yet. Tap after each set. Press End when you finish."
+5. Empty log and no open workout: "No workouts yet. Tap after each set. Press
+   End when you finish."
 
 Durations under 1 hour show as `m:ss`. Longer ones show as `1 h 05 min`.
 
@@ -107,8 +114,9 @@ Durations under 1 hour show as `m:ss`. Longer ones show as `1 h 05 min`.
 
 - **Long rest time:** `−` and `+` in 5 second steps, 10 s to 10 min, the same
   limits as the rest time. Default 3:00.
-- **Stats** button (Wear OS: a new 4th page with the long rest time and the
-  Stats button. Apple Watch: in the settings sheet. Phone: a new section).
+- **Stats** button on the watches (Wear OS: a new 4th page with the long rest
+  time and the Stats button. Apple Watch: in the settings sheet). The phone
+  needs none: its Stats button is always on the timer screen.
 
 ## Code
 
@@ -152,8 +160,9 @@ Durations under 1 hour show as `m:ss`. Longer ones show as `1 h 05 min`.
 
 ## Errors
 
-- Stored text that the app cannot read is skipped. One bad workout never
-  breaks the list.
+- Android: a stored line that the app cannot read is skipped. One bad workout
+  never breaks the list.
+- Apple Watch: stored data that the app cannot read gives an empty log.
 - A clock that jumps back gives 0, never a negative time.
 
 ## Tests

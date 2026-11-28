@@ -4,25 +4,21 @@ struct RootView: View {
     @EnvironmentObject private var timer: RestTimer
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var look: Look
+    @EnvironmentObject private var workouts: Workouts
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var showSettings = false
+    @State private var showStats = false
     @State private var showPaywall = false
     @State private var showIntro = false
     /// The trial terms show one time, before the first rest starts.
     @AppStorage("trial_intro_seen") private var introSeen = false
 
     var body: some View {
-        TimerView()
+        TimerView(onLongRest: { startRest(long: true) }, onStats: { showStats = true })
             .contentShape(Rectangle())
             .onTapGesture {
-                timer.flushTrial()
-                if timer.trialExpired && !store.unlocked {
-                    showPaywall = true
-                } else {
-                    timer.restart()
-                    look.timerStarted()
-                }
+                startRest(long: false)
             }
             .onLongPressGesture(minimumDuration: 0.6) {
                 timer.flushTrial()
@@ -30,6 +26,9 @@ struct RootView: View {
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView()
+            }
+            .sheet(isPresented: $showStats) {
+                StatsView()
             }
             .sheet(isPresented: $showPaywall) {
                 PaywallView()
@@ -42,22 +41,65 @@ struct RootView: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 timer.sceneChanged(isActive: phase == .active)
+                if phase == .active { workouts.closeIfStale() }
             }
             .onChange(of: store.unlocked) { _, unlocked in
                 if unlocked { showPaywall = false }
             }
+    }
+
+    /// A tap anywhere (normal rest) or the LONG button (long rest).
+    private func startRest(long: Bool) {
+        timer.flushTrial()
+        if timer.trialExpired && !store.unlocked {
+            showPaywall = true
+        } else {
+            timer.restart(long: long)
+            workouts.restTap(rest: timer.runSeconds, long: long)
+            look.timerStarted()
+        }
     }
 }
 
 struct TimerView: View {
     @EnvironmentObject private var timer: RestTimer
     @EnvironmentObject private var look: Look
+    @EnvironmentObject private var workouts: Workouts
+
+    var onLongRest: () -> Void = {}
+    var onStats: () -> Void = {}
+
+    /// LONG and END while a workout is open. STATS when there is a log to show.
+    /// Minimal mode hides the buttons.
+    private var showButtons: Bool {
+        !look.minimal && (workouts.active != nil || !workouts.history.isEmpty)
+    }
 
     var body: some View {
         ZStack {
             LookBackground()
             content
+                // The timer moves up, so the buttons fit under it.
+                .padding(.bottom, showButtons ? 28 : 0)
                 .opacity(look.dim ? Look.dimOpacity : 1)
+        }
+        .overlay(alignment: .bottom) {
+            if showButtons {
+                buttons
+                    .opacity(look.dim ? Look.dimOpacity : 1)
+            }
+        }
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 6) {
+            if workouts.active != nil {
+                PillButton(title: "LONG", action: onLongRest)
+                // END opens the stats page. The "Finish workout" button is there.
+                PillButton(title: "END", action: onStats)
+            } else {
+                PillButton(title: "STATS", action: onStats)
+            }
         }
     }
 
@@ -70,7 +112,8 @@ struct TimerView: View {
                 RunningView(
                     elapsed: max(context.date.timeIntervalSince(startedAt), 0),
                     total: TimeInterval(timer.runSeconds),
-                    minimal: look.minimal
+                    minimal: look.minimal,
+                    setsDone: workouts.active?.setNumber
                 )
             }
         } else {
@@ -88,14 +131,41 @@ struct TimerView: View {
     }
 }
 
+/// A small button on the timer screen. A tap on it does not start a rest.
+private struct PillButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color.white.opacity(0.18)))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// Counts down to the end of the rest. Then it counts up.
 struct RunningView: View {
     let elapsed: TimeInterval
     let total: TimeInterval
     /// No progress ring and no "total" line.
     var minimal = false
+    /// Number of the set that is done. Nil = no workout is open.
+    var setsDone: Int?
 
     private var resting: Bool { elapsed < total }
+
+    /// During the rest: the set that is done. After the rest end: the next set.
+    private var totalLine: String {
+        let line = "total " + formatTime(Int(elapsed))
+        guard let setsDone else { return line }
+        return "set \(resting ? setsDone : setsDone + 1) · " + line
+    }
 
     var body: some View {
         ZStack {
@@ -129,7 +199,7 @@ struct RunningView: View {
                         .foregroundStyle(Color.goOrange)
                 }
                 if !minimal {
-                    Text("total " + formatTime(Int(elapsed)))
+                    Text(totalLine)
                         .font(.system(size: 12))
                         .foregroundStyle(Color.dim)
                 }
@@ -145,6 +215,7 @@ struct SettingsView: View {
     @EnvironmentObject private var look: Look
     @Environment(\.dismiss) private var dismiss
     @State private var showPaywall = false
+    @State private var showStats = false
 
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
@@ -188,6 +259,24 @@ struct SettingsView: View {
                     }
                 }
 
+                Text("Long rest")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.dim)
+                    .padding(.top, 6)
+
+                HStack {
+                    Button("-") { timer.changeLongRest(by: -RestTimer.step) }
+                        .frame(width: 48)
+                    Text(formatTime(timer.longRestSeconds))
+                        .font(.system(size: 30))
+                        .monospacedDigit()
+                        .frame(maxWidth: .infinity)
+                    Button("+") { timer.changeLongRest(by: RestTimer.step) }
+                        .frame(width: 48)
+                }
+
+                Button("Stats") { showStats = true }
+
                 Text("Look")
                     .font(.system(size: 12))
                     .foregroundStyle(Color.dim)
@@ -218,6 +307,9 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showPaywall) {
             PaywallView()
+        }
+        .sheet(isPresented: $showStats) {
+            StatsView()
         }
         .onChange(of: store.unlocked) { _, unlocked in
             if unlocked { showPaywall = false }

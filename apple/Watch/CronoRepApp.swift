@@ -5,6 +5,7 @@ struct CronoRepApp: App {
     @StateObject private var timer = RestTimer()
     @StateObject private var store = Store()
     @StateObject private var look = Look()
+    @StateObject private var workouts = Workouts()
 
     var body: some Scene {
         WindowGroup {
@@ -12,6 +13,7 @@ struct CronoRepApp: App {
                 .environmentObject(timer)
                 .environmentObject(store)
                 .environmentObject(look)
+                .environmentObject(workouts)
         }
     }
 }

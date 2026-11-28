@@ -15,6 +15,7 @@ final class RestTimer: NSObject, ObservableObject, UNUserNotificationCenterDeleg
 
     private enum Keys {
         static let rest = "rest_seconds"
+        static let longRest = "long_rest_seconds"
         static let trialUsed = "trial_used_seconds"
     }
 
@@ -22,6 +23,8 @@ final class RestTimer: NSObject, ObservableObject, UNUserNotificationCenterDeleg
 
     /// Configured rest time.
     @Published private(set) var restSeconds: Int
+    /// Configured time of the Long rest button.
+    @Published private(set) var longRestSeconds: Int
     /// Time of the last tap. Nil = not started.
     @Published private(set) var startedAt: Date?
     /// Rest time of the current run. A settings change applies on the next tap.
@@ -45,6 +48,8 @@ final class RestTimer: NSObject, ObservableObject, UNUserNotificationCenterDeleg
         let rest = saved == 0 ? 90 : min(max(saved, Self.minRest), Self.maxRest)
         restSeconds = rest
         runSeconds = rest
+        let savedLong = UserDefaults.standard.integer(forKey: Keys.longRest)
+        longRestSeconds = savedLong == 0 ? 180 : min(max(savedLong, Self.minRest), Self.maxRest)
         // The bigger value wins: the Keychain survives a new install, and old
         // versions saved only to UserDefaults.
         let used = max(TrialKeychain.read() ?? 0, UserDefaults.standard.double(forKey: Keys.trialUsed))
@@ -73,11 +78,21 @@ final class RestTimer: NSObject, ObservableObject, UNUserNotificationCenterDeleg
         setRest(restSeconds + delta)
     }
 
+    func setLongRest(_ seconds: Int) {
+        longRestSeconds = min(max(seconds, Self.minRest), Self.maxRest)
+        defaults.set(longRestSeconds, forKey: Keys.longRest)
+    }
+
+    func changeLongRest(by delta: Int) {
+        setLongRest(longRestSeconds + delta)
+    }
+
     // MARK: Timer
 
-    func restart() {
+    /// `long` true: the rest uses the long rest time.
+    func restart(long: Bool = false) {
         let now = Date()
-        runSeconds = restSeconds
+        runSeconds = long ? longRestSeconds : restSeconds
         startedAt = now
         startCounting()
 
@@ -88,6 +103,18 @@ final class RestTimer: NSObject, ObservableObject, UNUserNotificationCenterDeleg
         scheduleHaptics(end: now.addingTimeInterval(total))
         scheduleNotification(after: total)
         startSession(until: now.addingTimeInterval(total))
+    }
+
+    /// Finish workout: back to the idle screen. No haptic and no notification come after this.
+    func stop() {
+        flushTrial()
+        countingSince = nil
+        startedAt = nil
+        hapticTasks.forEach { $0.cancel() }
+        hapticTasks = []
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.notificationID])
+        sessionWanted = false
+        session?.invalidate()
     }
 
     /// Soft ticks at 5, 3, 2 and 1 seconds before the end (4 is skipped). Then the strong haptic.

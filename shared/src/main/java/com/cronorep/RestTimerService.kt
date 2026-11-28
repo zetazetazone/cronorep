@@ -53,8 +53,8 @@ class RestTimerService : Service() {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "cronorep:rest")
             .apply { acquire(delayMs + 10_000L) }
-        // Soft ticks in the last 3 seconds, then the strong vibration.
-        for (secondsLeft in 1..WARNING_TICKS) {
+        // Soft ticks at 5, 3, 2 and 1 seconds left (4 is skipped), then the strong vibration.
+        for (secondsLeft in WARNING_TICKS) {
             val tickAt = delayMs - secondsLeft * 1000L
             if (tickAt > 0) handler.postDelayed(warningTick, tickAt)
         }
@@ -115,7 +115,7 @@ class RestTimerService : Service() {
         private const val CHANNEL_ID = "rest_timer"
         private const val NOTIFICATION_ID = 1
         private const val EXTRA_DELAY_MS = "delay_ms"
-        private const val WARNING_TICKS = 3
+        private val WARNING_TICKS = listOf(5, 3, 2, 1)
         private const val TICK_MS = 30L
         private const val TICK_AMPLITUDE = 70 // of 255: soft
         private const val END_MS = 1200L

@@ -22,7 +22,7 @@ Finish your set. Tap anywhere on the screen. Rest. Your watch or phone vibrates 
 
 HOW IT WORKS
 • Tap anywhere to start or restart the rest timer.
-• Three soft ticks warn you in the last 3 seconds.
+• Soft ticks warn you at 5, 3, 2 and 1 seconds left.
 • One long vibration tells you the rest is over, also with your wrist down.
 • After that, the timer counts up, so you see how long you go over.
 • Set the rest time in 5 second steps.

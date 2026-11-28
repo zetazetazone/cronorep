@@ -34,7 +34,7 @@ CronoRep needs **one tap anywhere on the screen**. Your watch or phone tells you
 | | |
 | --- | --- |
 | 👆 **Tap anywhere** | Start or restart the rest. No small buttons. |
-| ⏱️ **3 soft ticks** | A warning in the last 3 seconds. |
+| ⏱️ **Soft ticks** | A warning at 5, 3, 2 and 1 seconds left. |
 | 📳 **One long buzz** | Rest is over, also with your wrist down. |
 | ➕ **Counts up after** | See how long you go over. |
 | ✋ **Hold to set time** | Change the rest in 5 second steps. |

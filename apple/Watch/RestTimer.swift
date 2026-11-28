@@ -90,11 +90,11 @@ final class RestTimer: NSObject, ObservableObject, UNUserNotificationCenterDeleg
         startSession(until: now.addingTimeInterval(total))
     }
 
-    /// Soft ticks at 3, 2 and 1 seconds before the end. Then the strong haptic.
+    /// Soft ticks at 5, 3, 2 and 1 seconds before the end (4 is skipped). Then the strong haptic.
     private func scheduleHaptics(end: Date) {
         hapticTasks.forEach { $0.cancel() }
         hapticTasks = []
-        for secondsLeft in 0...3 {
+        for secondsLeft in [5, 3, 2, 1, 0] {
             let delay = end.addingTimeInterval(-TimeInterval(secondsLeft)).timeIntervalSinceNow
             guard delay > 0 else { continue }
             let task = Task { [weak self] in

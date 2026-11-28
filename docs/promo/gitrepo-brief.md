@@ -17,7 +17,7 @@ This file gives the facts and the open points. Facts in the script must come fro
 A gym rest timer that runs **on the watch**: Wear OS and Apple Watch. No phone needed.
 
 - Tap anywhere on the watch to start or restart the rest. No small buttons.
-- 3 soft ticks in the last 3 seconds.
+- Soft ticks at 5, 3, 2 and 1 seconds left.
 - One long vibration when the rest ends, also with the wrist down.
 - After that it counts up, so you see how long you go over.
 - Hold the screen to set the rest time in 5 second steps.

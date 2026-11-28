@@ -35,7 +35,7 @@ Finish your set. Tap anywhere on the screen. Rest. Your watch buzzes when the re
 
 HOW IT WORKS
 • Tap anywhere to start or restart the rest timer.
-• Three soft taps warn you in the last 3 seconds.
+• Soft taps warn you at 5, 3, 2 and 1 seconds left.
 • One strong buzz tells you the rest is over, also with your wrist down.
 • After that, the timer counts up, so you see how long you go over.
 • Hold the screen to set the rest time in 5 second steps.

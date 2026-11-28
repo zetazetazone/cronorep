@@ -96,6 +96,22 @@ class WorkoutMathTest {
     }
 
     @Test
+    fun aStaleWorkoutIsClosedAtTheRestEnd() {
+        var active = WorkoutMath.start(0L, rest, false)
+        active = WorkoutMath.tap(active, 130_000L, rest, false)
+        assertEquals(
+            Workout(0L, 220_000L, listOf(SetEntry(0L, 90_000L, false), SetEntry(40_000L, 90_000L, false))),
+            WorkoutMath.closeStale(active, 220_000L + WorkoutMath.GAP_MS + 1),
+        )
+    }
+
+    @Test
+    fun aStaleWorkoutWithOneSetIsNotSaved() {
+        val active = WorkoutMath.start(0L, rest, false)
+        assertNull(WorkoutMath.closeStale(active, 90_000L + WorkoutMath.GAP_MS + 1))
+    }
+
+    @Test
     fun staleAfterThirtyMinutesPastTheRestEnd() {
         val active = WorkoutMath.start(0L, rest, false)
         assertFalse(WorkoutMath.isStale(active, 90_000L + WorkoutMath.GAP_MS))

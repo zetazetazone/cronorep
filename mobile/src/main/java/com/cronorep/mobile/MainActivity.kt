@@ -105,6 +105,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Billing.refresh()
+        // The app can come back after hours with the same activity.
+        Workouts.closeIfStale(this)
         if (RestTimer.startedAt != 0L) Trial.startCounting()
         // A watch may have connected since the last look change: send it then.
         WatchLink.check(this)

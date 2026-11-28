@@ -119,6 +119,13 @@ object WorkoutMath {
         }
     }
 
+    /**
+     * A stale workout as it is saved: closed at the rest end, the time after it dropped.
+     * Null = fewer than 2 sets. One tap and nothing more is not a workout.
+     */
+    fun closeStale(active: ActiveWorkout, nowMs: Long): Workout? =
+        finish(active, nowMs, countLastSet = false).takeIf { it.sets.size >= 2 }
+
     /** The open set with its full rest time. */
     private fun closedSet(active: ActiveWorkout) =
         SetEntry(active.openWorkMs, active.openRestMs + active.restPlannedMs, active.openLong)

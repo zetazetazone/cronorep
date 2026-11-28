@@ -41,7 +41,7 @@ struct StatsView: View {
                             SetsView(workout: workout)
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(workout.start.formatted(date: .abbreviated, time: .shortened))
+                                Text(workout.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
                                     .font(.system(size: 14))
                                 WorkoutNumbers(workout: workout)
                             }
@@ -87,7 +87,7 @@ struct SetsView: View {
                             .frame(width: 26, alignment: .leading)
                         Text(entry.work > 0 ? WorkoutMath.formatDuration(entry.work) : "–")
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(WorkoutMath.formatDuration(entry.rest))
+                        Text(entry.rest > 0 ? WorkoutMath.formatDuration(entry.rest) : "–")
                             .foregroundStyle(entry.longRest ? Color.goOrange : Color.restGreen)
                     }
                     .font(.system(size: 14))

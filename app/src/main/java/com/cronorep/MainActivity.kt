@@ -119,6 +119,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Billing.refresh()
+        // The app can come back after hours with the same activity.
+        Workouts.closeIfStale(this)
         if (RestTimer.startedAt != 0L) Trial.startCounting()
     }
 
@@ -172,6 +174,9 @@ private fun TimerScreen(
     val showButtons = !look.minimalist && (workout != null || Workouts.history.isNotEmpty())
     // The text moves up, so the buttons fit under it on a round screen.
     val textShift = if (showButtons) 34.dp else 0.dp
+    // A smaller time when the buttons show, so the text and the buttons never touch.
+    val restTimeSize = if (showButtons) 54.sp else 60.sp
+    val overTimeSize = if (showButtons) 48.sp else 52.sp
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
 
     LaunchedEffect(startedAt, look.saveBattery) {
@@ -247,10 +252,10 @@ private fun TimerScreen(
                 if (resting) {
                     val remainingSeconds = (totalMs - elapsedMs + 999) / 1000
                     Text("REST", color = Green, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text(formatTime(remainingSeconds), color = Color.White, fontSize = 60.sp)
+                    Text(formatTime(remainingSeconds), color = Color.White, fontSize = restTimeSize)
                 } else {
                     Text("GO", color = Orange, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("+" + formatTime((elapsedMs - totalMs) / 1000), color = Orange, fontSize = 52.sp)
+                    Text("+" + formatTime((elapsedMs - totalMs) / 1000), color = Orange, fontSize = overTimeSize)
                 }
                 if (!look.minimalist) {
                     // During the rest: the set that is done. After the rest end: the next set.

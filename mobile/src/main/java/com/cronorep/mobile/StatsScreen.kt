@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,41 +56,38 @@ fun StatsScreen(onFinish: () -> Unit, onDone: () -> Unit) {
     val preview = Workouts.preview(now)
     val week = WorkoutMath.totalsSince(Workouts.history, now - WorkoutMath.WEEK_MS)
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (shown == null) "Stats" else "Sets",
-                    color = Color.White,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Box(Modifier.weight(1f))
-                Button(
-                    onClick = { if (shown == null) onDone() else detail = null },
-                    colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black),
-                ) { Text(if (shown == null) "Done" else "Back", fontWeight = FontWeight.Bold) }
-            }
-        }
+    // Declared here, so the list keeps its place when the user comes back from a sets list.
+    val listState = rememberLazyListState()
 
-        if (shown != null) {
+    if (shown != null) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item { StatsHeader("Sets", "Back") { detail = null } }
             item { Text(formatWorkoutStart(shown.startMs), color = Dim, fontSize = 14.sp) }
             item { SetRow("Set", "Work", "Rest", Dim, Dim) }
             itemsIndexed(shown.sets) { index, entry ->
                 SetRow(
                     number = "${index + 1}",
                     work = if (entry.workMs > 0L) WorkoutMath.formatDuration(entry.workMs) else "–",
-                    rest = WorkoutMath.formatDuration(entry.restMs),
+                    rest = if (entry.restMs > 0L) WorkoutMath.formatDuration(entry.restMs) else "–",
                     workColor = Color.White,
                     // A long rest is orange.
                     restColor = if (entry.longRest) Orange else Green,
                 )
             }
-        } else {
+        }
+    } else {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item { StatsHeader("Stats", "Done", onDone) }
+
             if (preview != null) {
                 item { SectionTitle("Now") }
                 item {
@@ -133,6 +131,19 @@ fun StatsScreen(onFinish: () -> Unit, onDone: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** The title and the green button at the top of both lists. */
+@Composable
+private fun StatsHeader(title: String, button: String, onClick: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.weight(1f))
+        Button(
+            onClick = onClick,
+            colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color.Black),
+        ) { Text(button, fontWeight = FontWeight.Bold) }
     }
 }
 

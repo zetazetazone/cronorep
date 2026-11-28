@@ -37,7 +37,7 @@ object Workouts {
         closeIfStale(context, nowMs)
         val open = active
         active = if (open == null) WorkoutMath.start(nowMs, restMs, long) else WorkoutMath.tap(open, nowMs, restMs, long)
-        save(context)
+        saveActive(context)
     }
 
     /** The open workout as it would be saved now. For the stats page. */
@@ -46,24 +46,32 @@ object Workouts {
 
     /** Manual finish: the time after the rest end is the last set. */
     fun finish(context: Context, nowMs: Long = System.currentTimeMillis()) {
+        // A workout that is already stale is closed at its rest end.
+        closeIfStale(context, nowMs)
         val open = active ?: return
         history = WorkoutMath.append(history, WorkoutMath.finish(open, nowMs, countLastSet = true))
         active = null
-        save(context)
+        saveAll(context)
     }
 
     /** Closes a workout that had no tap for 30 minutes after its rest end. */
     fun closeIfStale(context: Context, nowMs: Long = System.currentTimeMillis()) {
         val open = active ?: return
         if (!WorkoutMath.isStale(open, nowMs)) return
-        val workout = WorkoutMath.finish(open, nowMs, countLastSet = false)
-        // One tap and nothing more is not a workout.
-        if (workout.sets.size >= 2) history = WorkoutMath.append(history, workout)
+        WorkoutMath.closeStale(open, nowMs)?.let { history = WorkoutMath.append(history, it) }
         active = null
-        save(context)
+        saveAll(context)
     }
 
-    private fun save(context: Context) {
+    /** Writes only the open workout. */
+    private fun saveActive(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_ACTIVE, active?.let { WorkoutMath.encodeActive(it) })
+            .apply()
+    }
+
+    /** Writes the history and the open workout. */
+    private fun saveAll(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_HISTORY, WorkoutMath.encodeHistory(history))
             .putString(KEY_ACTIVE, active?.let { WorkoutMath.encodeActive(it) })

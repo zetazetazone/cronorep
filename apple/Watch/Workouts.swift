@@ -111,6 +111,13 @@ enum WorkoutMath {
         return Workout(start: active.start, end: active.restEnd, sets: sets)
     }
 
+    /// A stale workout as it is saved: closed at the rest end, the time after it dropped.
+    /// Nil = fewer than 2 sets. One tap and nothing more is not a workout.
+    static func closeStale(_ active: ActiveWorkout, now: Date) -> Workout? {
+        let workout = finish(active, now: now, countLastSet: false)
+        return workout.sets.count >= 2 ? workout : nil
+    }
+
     /// The open set with its full rest time.
     private static func closedSet(_ active: ActiveWorkout) -> SetEntry {
         SetEntry(work: active.openWork, rest: active.openRest + active.restPlanned, longRest: active.openLong)
@@ -171,7 +178,7 @@ final class Workouts: ObservableObject {
         } else {
             active = WorkoutMath.start(now: now, rest: seconds, long: long)
         }
-        save()
+        saveActive()
     }
 
     /// The open workout as it would be saved now. For the stats page.
@@ -182,28 +189,35 @@ final class Workouts: ObservableObject {
 
     /// Manual finish: the time after the rest end is the last set.
     func finish(now: Date = Date()) {
+        // A workout that is already stale is closed at its rest end.
+        closeIfStale(now: now)
         guard let open = active else { return }
         history = WorkoutMath.append(history, WorkoutMath.finish(open, now: now, countLastSet: true))
         active = nil
-        save()
+        saveAll()
     }
 
     /// Closes a workout that had no tap for 30 minutes after its rest end.
     func closeIfStale(now: Date = Date()) {
         guard let open = active, WorkoutMath.isStale(open, now: now) else { return }
-        let workout = WorkoutMath.finish(open, now: now, countLastSet: false)
-        // One tap and nothing more is not a workout.
-        if workout.sets.count >= 2 { history = WorkoutMath.append(history, workout) }
+        if let workout = WorkoutMath.closeStale(open, now: now) {
+            history = WorkoutMath.append(history, workout)
+        }
         active = nil
-        save()
+        saveAll()
     }
 
-    private func save() {
-        let encoder = JSONEncoder()
-        if let data = try? encoder.encode(history) {
+    /// Writes the history and the open workout.
+    private func saveAll() {
+        if let data = try? JSONEncoder().encode(history) {
             defaults.set(data, forKey: Keys.history)
         }
-        if let open = active, let data = try? encoder.encode(open) {
+        saveActive()
+    }
+
+    /// Writes only the open workout.
+    private func saveActive() {
+        if let open = active, let data = try? JSONEncoder().encode(open) {
             defaults.set(data, forKey: Keys.active)
         } else {
             defaults.removeObject(forKey: Keys.active)

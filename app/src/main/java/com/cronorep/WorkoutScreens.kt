@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -68,6 +69,7 @@ private fun PillButton(label: String, onClick: () -> Unit) {
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                role = Role.Button,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -205,7 +207,7 @@ private fun SetsScreen(workout: Workout, onDone: () -> Unit) {
             SetRow(
                 number = "${index + 1}",
                 work = if (entry.workMs > 0L) WorkoutMath.formatDuration(entry.workMs) else "–",
-                rest = WorkoutMath.formatDuration(entry.restMs),
+                rest = if (entry.restMs > 0L) WorkoutMath.formatDuration(entry.restMs) else "–",
                 workColor = Color.White,
                 restColor = if (entry.longRest) Orange else Green,
             )

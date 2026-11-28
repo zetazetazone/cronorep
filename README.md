@@ -39,6 +39,7 @@ CronoRep needs **one tap anywhere on the screen**. Your watch or phone tells you
 | ➕ **Counts up after** | See how long you go over. |
 | ✋ **Hold to set time** | Change the rest in 5 second steps. |
 | 🔢 **Presets** | Swipe for 0:30, 1:00, 1:30 and 2:00. |
+| 📊 **Workout stats** | The app logs each session: sets, work time and rest time. **Long** starts a longer rest and marks a new exercise. **End** saves the workout. |
 | 🎞️ **Gym GIFs** | Optional funny GIF behind the timer. A new one each rest. |
 | 🎨 **Make it yours** | Minimalist mode, save battery mode, and backgrounds: black, colour gradients or gym GIFs. |
 | 📱 **Phone app** | No watch? The phone app has the same timer. It also sets the look for the watch. |

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 /** Timer state for the whole app. It stays alive when the activity is recreated. */
 object RestTimer {
     const val DEFAULT_REST_SECONDS = 90
+    const val DEFAULT_LONG_REST_SECONDS = 180
     const val MIN_REST_SECONDS = 10
     const val MAX_REST_SECONDS = 600
     const val STEP_SECONDS = 5
@@ -16,6 +17,7 @@ object RestTimer {
 
     private const val PREFS = "cronorep"
     private const val KEY_REST = "rest_seconds"
+    private const val KEY_LONG_REST = "long_rest_seconds"
 
     /** SystemClock.elapsedRealtime() of the last tap. 0 = not started. */
     var startedAt by mutableLongStateOf(0L)
@@ -27,9 +29,15 @@ object RestTimer {
     var restSeconds by mutableIntStateOf(DEFAULT_REST_SECONDS)
         private set
 
+    /** Configured time of the Long rest button. */
+    var longRestSeconds by mutableIntStateOf(DEFAULT_LONG_REST_SECONDS)
+        private set
+
     fun load(context: Context) {
-        restSeconds = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getInt(KEY_REST, DEFAULT_REST_SECONDS)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        restSeconds = prefs.getInt(KEY_REST, DEFAULT_REST_SECONDS)
+            .coerceIn(MIN_REST_SECONDS, MAX_REST_SECONDS)
+        longRestSeconds = prefs.getInt(KEY_LONG_REST, DEFAULT_LONG_REST_SECONDS)
             .coerceIn(MIN_REST_SECONDS, MAX_REST_SECONDS)
     }
 
@@ -39,6 +47,14 @@ object RestTimer {
         restSeconds = seconds.coerceIn(MIN_REST_SECONDS, MAX_REST_SECONDS)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putInt(KEY_REST, restSeconds).apply()
+    }
+
+    fun changeLongRest(context: Context, deltaSeconds: Int) = setLongRest(context, longRestSeconds + deltaSeconds)
+
+    fun setLongRest(context: Context, seconds: Int) {
+        longRestSeconds = seconds.coerceIn(MIN_REST_SECONDS, MAX_REST_SECONDS)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_LONG_REST, longRestSeconds).apply()
     }
 }
 

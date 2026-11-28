@@ -1,10 +1,12 @@
 import SwiftUI
 import UserNotifications
 import WatchKit
+import os
 
 /// Timer state, haptics and the free trial clock.
 @MainActor
-final class RestTimer: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
+final class RestTimer: NSObject, ObservableObject, UNUserNotificationCenterDelegate,
+    WKExtendedRuntimeSessionDelegate {
     static let presets = [30, 60, 90, 120]
     static let step = 5
     static let minRest = 10
@@ -30,6 +32,11 @@ final class RestTimer: NSObject, ObservableObject, UNUserNotificationCenterDeleg
     private let defaults = UserDefaults.standard
     private var hapticTasks: [Task<Void, Never>] = []
     private var session: WKExtendedRuntimeSession?
+    /// True when a new session must start as soon as the old one ends.
+    private var sessionWanted = false
+    /// Read by the notification delegate, which does not run on the main actor.
+    nonisolated(unsafe) private var sceneActive = true
+    nonisolated private static let log = Logger(subsystem: "com.cronorep.watchkitapp", category: "timer")
     private var countingSince: Date?
     private var askedForNotifications = false
 
@@ -80,7 +87,7 @@ final class RestTimer: NSObject, ObservableObject, UNUserNotificationCenterDeleg
         let total = TimeInterval(runSeconds)
         scheduleHaptics(end: now.addingTimeInterval(total))
         scheduleNotification(after: total)
-        startSession()
+        startSession(until: now.addingTimeInterval(total))
     }
 
     /// Soft ticks at 3, 2 and 1 seconds before the end. Then the strong haptic.
@@ -102,15 +109,30 @@ final class RestTimer: NSObject, ObservableObject, UNUserNotificationCenterDeleg
     private func playHaptic(isEnd: Bool) {
         WKInterfaceDevice.current().play(isEnd ? .notification : .click)
         if isEnd {
+            sessionWanted = false
             session?.invalidate()
-            session = nil
         }
     }
 
     /// The session keeps the app running when the wrist is down.
-    private func startSession() {
-        session?.invalidate()
+    /// Only one session can run. A new one can start only after the old one ends,
+    /// so the delegate starts it when the old one reports that it is invalid.
+    private func startSession(until end: Date) {
+        if let current = session {
+            if current.state == .running {
+                // The running session lasts long enough: keep it.
+                if let expires = current.expirationDate, expires > end.addingTimeInterval(2) { return }
+                sessionWanted = true
+                current.invalidate()
+                return
+            }
+            current.delegate = nil
+            current.invalidate()
+            session = nil
+        }
+        sessionWanted = false
         let newSession = WKExtendedRuntimeSession()
+        newSession.delegate = self
         newSession.start()
         session = newSession
     }
@@ -137,18 +159,48 @@ final class RestTimer: NSObject, ObservableObject, UNUserNotificationCenterDeleg
         }
     }
 
-    /// App on screen: the app plays its own haptic, so the banner stays hidden.
+    /// App active on screen: the app plays its own haptic, so the banner stays hidden.
+    /// Wrist down (app inactive): the app haptic can fail, so the system plays
+    /// the notification sound and haptic.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([])
+        completionHandler(sceneActive ? [] : [.sound, .banner])
+    }
+
+    // MARK: Extended runtime session
+
+    nonisolated func extendedRuntimeSessionDidStart(_ extendedRuntimeSession: WKExtendedRuntimeSession) {
+        Self.log.info("session started")
+    }
+
+    nonisolated func extendedRuntimeSessionWillExpire(_ extendedRuntimeSession: WKExtendedRuntimeSession) {
+        Self.log.info("session will expire")
+    }
+
+    nonisolated func extendedRuntimeSession(
+        _ extendedRuntimeSession: WKExtendedRuntimeSession,
+        didInvalidateWith reason: WKExtendedRuntimeSessionInvalidationReason,
+        error: Error?
+    ) {
+        Self.log.error("session ended, reason \(reason.rawValue), error \(String(describing: error))")
+        let ended = ObjectIdentifier(extendedRuntimeSession)
+        Task { @MainActor in
+            guard let current = self.session, ObjectIdentifier(current) == ended else { return }
+            self.session = nil
+            // A new rest started while this session was running: start its session now.
+            if self.sessionWanted, let startedAt = self.startedAt {
+                self.startSession(until: startedAt.addingTimeInterval(TimeInterval(self.runSeconds)))
+            }
+        }
     }
 
     // MARK: Free trial clock
 
     func sceneChanged(isActive: Bool) {
+        sceneActive = isActive
         if isActive {
             if startedAt != nil { startCounting() }
         } else {

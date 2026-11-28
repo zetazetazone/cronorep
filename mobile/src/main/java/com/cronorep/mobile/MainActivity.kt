@@ -29,6 +29,7 @@ import com.cronorep.RestTimerService
 import com.cronorep.Trial
 import com.cronorep.applyDim
 import com.cronorep.TrialSync
+import com.cronorep.Workouts
 
 class MainActivity : ComponentActivity() {
 
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
         // The screen stays on, so one tap always restarts the timer.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         RestTimer.load(this)
+        Workouts.load(this)
         Trial.load(this)
         Billing.init(this)
         // A new install gets the used trial time back from the server. A paid user needs no guard.
@@ -65,10 +67,18 @@ class MainActivity : ComponentActivity() {
                 )
             ) {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
+                var showStats by rememberSaveable { mutableStateOf(false) }
                 var showPaywall by rememberSaveable { mutableStateOf(previewPaywall) }
+                val startRest: (Boolean) -> Unit = { long ->
+                    Trial.flush(this)
+                    if (isLocked()) showPaywall = true else restartTimer(long)
+                }
                 if (showPaywall && !Billing.unlocked) {
                     BackHandler { showPaywall = false }
                     PaywallScreen(onUnlock = { Billing.buy(this) })
+                } else if (showStats) {
+                    BackHandler { showStats = false }
+                    StatsScreen(onFinish = { finishWorkout() }, onDone = { showStats = false })
                 } else if (showSettings) {
                     BackHandler { showSettings = false }
                     SettingsScreen(onDone = { showSettings = false })
@@ -76,14 +86,13 @@ class MainActivity : ComponentActivity() {
                     // Android 8 to 11 finish the activity on Back, and that stops a running timer.
                     BackHandler(enabled = RestTimer.startedAt != 0L) { moveTaskToBack(true) }
                     TimerScreen(
-                        onTap = {
-                            Trial.flush(this)
-                            if (isLocked()) showPaywall = true else restartTimer()
-                        },
+                        onTap = { startRest(false) },
+                        onLongRest = { startRest(true) },
                         onOpenSettings = {
                             Trial.flush(this)
                             showSettings = true
                         },
+                        onStats = { showStats = true },
                     )
                 }
             }
@@ -115,16 +124,25 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun restartTimer() {
-        RestTimer.runSeconds = RestTimer.restSeconds
+    private fun restartTimer(long: Boolean) {
+        RestTimer.runSeconds = if (long) RestTimer.longRestSeconds else RestTimer.restSeconds
         RestTimer.startedAt = SystemClock.elapsedRealtime()
         RestTimerService.start(this, RestTimer.runSeconds * 1000L)
+        Workouts.onRestTap(this, RestTimer.runSeconds * 1000L, long)
         Trial.startCounting()
         Look.onTimerStart()
         // Short tick: the tap worked.
         getSystemService(Vibrator::class.java)
             .vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))
         askForNotificationsOnce()
+    }
+
+    /** Saves the open workout and goes back to the idle timer. */
+    private fun finishWorkout() {
+        Workouts.finish(this)
+        RestTimerService.stop(this)
+        RestTimer.startedAt = 0L
+        Trial.stopCounting(this)
     }
 
     /** Android 13 and later: the "Rest timer is running" notification needs a permission. */

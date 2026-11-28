@@ -101,26 +101,7 @@ fun SettingsScreen(onDone: () -> Unit) {
 
         fullRow { SectionTitle("Rest time") }
         fullRow {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Button(
-                    onClick = { RestTimer.changeRest(context, -RestTimer.STEP_SECONDS) },
-                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White),
-                ) { Text("-", fontSize = 26.sp) }
-                Text(
-                    formatTime(RestTimer.restSeconds.toLong()),
-                    color = Color.White,
-                    fontSize = 44.sp,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
-                Button(
-                    onClick = { RestTimer.changeRest(context, RestTimer.STEP_SECONDS) },
-                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White),
-                ) { Text("+", fontSize = 26.sp) }
-            }
+            TimeStepper(RestTimer.restSeconds) { RestTimer.changeRest(context, it) }
         }
         fullRow {
             Row(
@@ -135,6 +116,18 @@ fun SettingsScreen(onDone: () -> Unit) {
                     )
                 }
             }
+        }
+
+        fullRow { SectionTitle("Long rest time") }
+        fullRow {
+            TimeStepper(RestTimer.longRestSeconds) { RestTimer.changeLongRest(context, it) }
+        }
+        fullRow {
+            Text(
+                "The Long rest button uses this time. It also marks a new exercise in the stats.",
+                color = Dim,
+                fontSize = 13.sp,
+            )
         }
 
         fullRow { SectionTitle("Look") }
@@ -272,7 +265,7 @@ private fun LazyGridScope.fullRow(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text.uppercase(),
         color = Green,
@@ -297,5 +290,30 @@ private fun SwitchRow(title: String, note: String, checked: Boolean, onChange: (
             Text(note, color = Dim, fontSize = 13.sp)
         }
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** A time with a minus button and a plus button. [onChange] gets the step in seconds. */
+@Composable
+private fun TimeStepper(seconds: Int, onChange: (Int) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Button(
+            onClick = { onChange(-RestTimer.STEP_SECONDS) },
+            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White),
+        ) { Text("-", fontSize = 26.sp) }
+        Text(
+            formatTime(seconds.toLong()),
+            color = Color.White,
+            fontSize = 44.sp,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Button(
+            onClick = { onChange(RestTimer.STEP_SECONDS) },
+            colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White),
+        ) { Text("+", fontSize = 26.sp) }
     }
 }

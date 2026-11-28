@@ -6,9 +6,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,15 +50,19 @@ import com.cronorep.Look
 import com.cronorep.LookSettings
 import com.cronorep.RestTimer
 import com.cronorep.Trial
+import com.cronorep.Workouts
 import com.cronorep.formatTime
 import kotlinx.coroutines.delay
 
 /** The rest timer. It works the same as the watch timer: tap anywhere to start or restart. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun TimerScreen(onTap: () -> Unit, onOpenSettings: () -> Unit) {
+fun TimerScreen(onTap: () -> Unit, onLongRest: () -> Unit, onOpenSettings: () -> Unit, onStats: () -> Unit) {
     val startedAt = RestTimer.startedAt
     val look = Look.settings
+    val workout = Workouts.active
+    // Long rest and End show while a workout is open. Minimalist mode hides them.
+    val showButtons = workout != null && !look.minimalist
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
 
     LaunchedEffect(startedAt, look.saveBattery) {
@@ -89,7 +97,8 @@ fun TimerScreen(onTap: () -> Unit, onOpenSettings: () -> Unit) {
         LookBackground(look)
 
         // A new install, before any trial use: say at once that the trial time goes to our server.
-        if (!Billing.unlocked && Trial.usedMs == 0L) {
+        // The buttons use the same place, so the note shows only without them.
+        if (!Billing.unlocked && Trial.usedMs == 0L && !showButtons) {
             Text(
                 Trial.SERVER_NOTE,
                 color = Dim,
@@ -148,15 +157,39 @@ fun TimerScreen(onTap: () -> Unit, onOpenSettings: () -> Unit) {
                     )
                 }
                 if (!look.minimalist) {
-                    Text("total " + formatTime(elapsedMs / 1000), color = Dim, fontSize = 18.sp)
+                    // During the rest: the set that is done. After the rest end: the next set.
+                    val set = workout?.let { "set ${if (resting) it.setNumber else it.setNumber + 1} · " } ?: ""
+                    Text(set + "total " + formatTime(elapsedMs / 1000), color = Dim, fontSize = 18.sp)
                 }
             }
         }
 
         TextButton(
+            onClick = onStats,
+            modifier = Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(8.dp),
+        ) { Text("Stats", color = Dim, fontSize = 16.sp) }
+
+        TextButton(
             onClick = onOpenSettings,
             modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp),
         ) { Text("Settings", color = Dim, fontSize = 16.sp) }
+
+        if (showButtons) {
+            Row(
+                modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Button(
+                    onClick = onLongRest,
+                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White),
+                ) { Text("Long rest " + formatTime(RestTimer.longRestSeconds.toLong()), fontSize = 16.sp) }
+                // End opens the stats page. The "Finish workout" button is there.
+                Button(
+                    onClick = onStats,
+                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White),
+                ) { Text("End", fontSize = 16.sp) }
+            }
+        }
     }
 }
 

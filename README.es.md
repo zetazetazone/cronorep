@@ -10,7 +10,7 @@
 Toca donde quieras. Descansa. Siente la vibración.
 
 [**🌐 Web**](https://enautomatico.online/cronorep/?lang=es) ·
-[**⌚ Únete a la lista de espera**](https://enautomatico.online/cronorep/?lang=es) ·
+[**▶ Google Play**](https://play.google.com/store/apps/details?id=com.cronorep&hl=es) · [**App Store**](https://apps.apple.com/app/id6834925956) ·
 [**🔒 Privacidad**](https://enautomatico.online/cronorep/privacy)
 
 ![Wear OS](https://img.shields.io/badge/Wear_OS-4ade80?style=for-the-badge&logo=wearos&logoColor=black)
@@ -70,10 +70,9 @@ Elige el fondo **GIF** en los ajustes y cada descanso tiene un GIF de gimnasio n
 
 <a href="https://enautomatico.online/cronorep/?lang=es"><img src="docs/readme/landing.jpg" alt="Web de CronoRep" /></a>
 
-- **Wear OS:** muy pronto en Google Play
-- **Teléfono Android:** muy pronto en Google Play (la misma ficha que Wear OS)
-- **Apple Watch:** muy pronto en el App Store
-- **Email el día del lanzamiento:** [únete a la lista de espera](https://enautomatico.online/cronorep/?lang=es)
+- **Wear OS:** [Google Play](https://play.google.com/store/apps/details?id=com.cronorep&hl=es)
+- **Teléfono Android:** [Google Play](https://play.google.com/store/apps/details?id=com.cronorep&hl=es) (la misma ficha que Wear OS)
+- **Apple Watch:** [App Store](https://apps.apple.com/app/id6834925956)
 
 10 horas gratis. Luego un solo pago de 1,99 $ desbloquea la app del reloj y la del teléfono para siempre. Sin suscripción.
 

@@ -10,7 +10,7 @@
 Tap anywhere. Rest. Feel the buzz.
 
 [**🌐 Website**](https://enautomatico.online/cronorep/) ·
-[**⌚ Join the waitlist**](https://enautomatico.online/cronorep/) ·
+[**▶ Google Play**](https://play.google.com/store/apps/details?id=com.cronorep) · [**App Store**](https://apps.apple.com/app/id6834925956) ·
 [**🔒 Privacy**](https://enautomatico.online/cronorep/privacy)
 
 ![Wear OS](https://img.shields.io/badge/Wear_OS-4ade80?style=for-the-badge&logo=wearos&logoColor=black)
@@ -68,10 +68,9 @@ Choose the **GIF** background in the settings and every rest gets a new gym GIF.
 
 <a href="https://enautomatico.online/cronorep/"><img src="docs/readme/landing.jpg" alt="CronoRep website" /></a>
 
-- **Wear OS:** coming soon to Google Play
-- **Android phone:** coming soon to Google Play (the same listing as Wear OS)
-- **Apple Watch:** coming soon to the App Store
-- **Launch day email:** [join the waitlist](https://enautomatico.online/cronorep/)
+- **Wear OS:** [Google Play](https://play.google.com/store/apps/details?id=com.cronorep)
+- **Android phone:** [Google Play](https://play.google.com/store/apps/details?id=com.cronorep) (the same listing as Wear OS)
+- **Apple Watch:** [App Store](https://apps.apple.com/app/id6834925956)
 
 10 hours free. Then one payment of $1.99 unlocks the watch app and the phone app forever. No subscription.
 

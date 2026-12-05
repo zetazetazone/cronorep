@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -296,32 +295,6 @@ fun SettingsScreen(onDone: () -> Unit, onPlan: () -> Unit) {
 /** One item that uses the full width of the grid. */
 private fun LazyGridScope.fullRow(content: @Composable () -> Unit) {
     item(span = { GridItemSpan(maxLineSpan) }) { content() }
-}
-
-/** One choice of a group. The selected one is green. */
-@Composable
-private fun ChoicePill(
-    text: String,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(CircleShape)
-            .background(if (selected) Green else PanelHigh)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text.uppercase(),
-            color = if (selected) GreenInk else Paper,
-            style = labelStyle(18, spacing = 0.5f).copy(fontFeatureSettings = TABULAR),
-            maxLines = 1,
-        )
-    }
 }
 
 /** A switch with a title and a note. A tap anywhere on the row changes the switch. */

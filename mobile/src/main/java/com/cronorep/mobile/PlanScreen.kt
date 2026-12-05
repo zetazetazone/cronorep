@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cronorep.RestPlan
+import com.cronorep.RestPlanResult
 import com.cronorep.RestTimer
 import com.cronorep.WorkoutMath
 import com.cronorep.Workouts
@@ -46,6 +47,9 @@ private const val MIN_MINUTES = 10
 private const val MAX_MINUTES = 180
 private const val MINUTES_STEP = 5
 private const val MAX_WORK_SECONDS = 300
+
+/** The usual session times, for one tap. */
+private val MINUTES_CHOICES = listOf(30, 45, 60, 90)
 
 /**
  * The user gives the workout and the session time. The page gives the rest
@@ -85,113 +89,128 @@ fun PlanScreen(onDone: () -> Unit) {
 
     val plan = RestPlan.recommend(exercises, sets, minutes * 60, work)
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
-        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item { PageHeader("Plan", "Back", onDone) }
-        item {
-            Text(
-                "Say what you plan to do. You get the rest times that fit your session.",
-                color = Dim,
-                fontSize = 15.sp,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-        }
-
-        item { SectionTitle("Your workout") }
-        item {
-            Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                NumberRow(
-                    title = "Exercises",
-                    value = exercises.toString(),
-                    canLess = exercises > 1,
-                    canMore = exercises < MAX_EXERCISES,
-                    onLess = { exercises-- },
-                    onMore = { exercises++ },
-                )
-                HorizontalDivider(color = Line)
-                NumberRow(
-                    title = "Sets for each exercise",
-                    value = sets.toString(),
-                    canLess = sets > 1,
-                    canMore = sets < MAX_SETS,
-                    onLess = { sets-- },
-                    onMore = { sets++ },
-                )
-                HorizontalDivider(color = Line)
-                NumberRow(
-                    title = "Time for one set",
-                    note = logWork?.let { "Your log says ${formatTime(it.toLong())}." },
-                    value = formatTime(work.toLong()),
-                    canLess = work > step,
-                    canMore = work < MAX_WORK_SECONDS,
-                    onLess = { work -= step },
-                    onMore = { work += step },
+    Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item { PageHeader("Plan", "Back", onDone) }
+            item {
+                Text(
+                    "Say what you plan to do. You get the rest times that fit your session.",
+                    color = Dim,
+                    fontSize = 15.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
-        }
 
-        item { SectionTitle("Your session") }
-        item {
-            Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                NumberRow(
-                    title = "Session time",
-                    note = "Minutes in the gym.",
-                    value = minutes.toString(),
-                    canLess = minutes > MIN_MINUTES,
-                    canMore = minutes < MAX_MINUTES,
-                    onLess = { minutes -= MINUTES_STEP },
-                    onMore = { minutes += MINUTES_STEP },
-                )
-            }
-        }
-
-        item { SectionTitle("Rest times for this plan") }
-        item {
-            Card {
-                if (plan == null) {
-                    Text(
-                        if (exercises * sets < 2) {
-                            "One set needs no rest."
-                        } else {
-                            "This plan does not fit in the session. Add time or take out sets."
-                        },
-                        color = Orange,
-                        fontSize = 15.sp,
+            item { SectionTitle("Your workout") }
+            item {
+                Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    NumberRow(
+                        title = "Exercises",
+                        value = exercises.toString(),
+                        canLess = exercises > 1,
+                        canMore = exercises < MAX_EXERCISES,
+                        onLess = { exercises-- },
+                        onMore = { exercises++ },
                     )
-                } else {
-                    Row(Modifier.fillMaxWidth()) {
-                        Metric(formatTime(plan.restSeconds.toLong()), "Rest", Modifier.weight(1f), Green, size = 44)
-                        Metric(
-                            formatTime(plan.longRestSeconds.toLong()),
-                            "Long rest, between exercises",
-                            Modifier.weight(1f),
-                            Orange,
-                            size = 44,
-                        )
+                    HorizontalDivider(color = Line)
+                    NumberRow(
+                        title = "Sets for each exercise",
+                        value = sets.toString(),
+                        canLess = sets > 1,
+                        canMore = sets < MAX_SETS,
+                        onLess = { sets-- },
+                        onMore = { sets++ },
+                    )
+                    HorizontalDivider(color = Line)
+                    NumberRow(
+                        title = "Time for one set",
+                        note = logWork?.let { "Your log says ${formatTime(it.toLong())}." },
+                        value = formatTime(work.toLong()),
+                        canLess = work > step,
+                        canMore = work < MAX_WORK_SECONDS,
+                        onLess = { work -= step },
+                        onMore = { work += step },
+                    )
+                }
+            }
+
+            item { SectionTitle("Your session") }
+            item {
+                Card(padding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MINUTES_CHOICES.forEach { choice ->
+                            ChoicePill("$choice min", selected = choice == minutes, modifier = Modifier.weight(1f)) {
+                                minutes = choice
+                            }
+                        }
                     }
-                    Text(
-                        "Planned session: ${WorkoutMath.formatDuration(plan.totalSeconds * 1000L)}." +
-                            if (plan.capped) " The rest times are at the limit of the timer." else "",
-                        color = Dim,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
-                    PrimaryButton(
-                        "Use these times",
-                        onClick = {
-                            RestTimer.setRest(context, plan.restSeconds)
-                            RestTimer.setLongRest(context, plan.longRestSeconds)
-                            onDone()
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    NumberRow(
+                        title = "Session time",
+                        note = "Minutes in the gym.",
+                        value = minutes.toString(),
+                        canLess = minutes > MIN_MINUTES,
+                        canMore = minutes < MAX_MINUTES,
+                        onLess = { minutes -= MINUTES_STEP },
+                        onMore = { minutes += MINUTES_STEP },
                     )
                 }
             }
         }
+
+        // The answer always stays on screen, so each change shows at once.
+        Card(Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 12.dp)) {
+            if (plan == null) {
+                Text(
+                    if (exercises * sets < 2) {
+                        "One set needs no rest."
+                    } else {
+                        "This plan does not fit in the session. Add time or take out sets."
+                    },
+                    color = Orange,
+                    fontSize = 15.sp,
+                )
+            } else {
+                PlanResult(plan, exercises, sets, work)
+                PrimaryButton(
+                    "Use these times",
+                    onClick = {
+                        RestTimer.setRest(context, plan.restSeconds)
+                        RestTimer.setLongRest(context, plan.longRestSeconds)
+                        onDone()
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                )
+            }
+        }
     }
+}
+
+/** The two rest times, and how the session divides in work, rest and long rest. */
+@Composable
+private fun PlanResult(plan: RestPlanResult, exercises: Int, sets: Int, work: Int) {
+    val workTotal = exercises * sets * work
+    val longTotal = (exercises - 1) * plan.longRestSeconds
+    val restTotal = plan.totalSeconds - workTotal - longTotal
+    Row(Modifier.fillMaxWidth()) {
+        Metric(formatTime(plan.restSeconds.toLong()), "Rest", Modifier.weight(1f), Green, size = 44)
+        Metric(formatTime(plan.longRestSeconds.toLong()), "Long rest", Modifier.weight(1f), Orange, size = 44)
+    }
+    SplitBar(
+        listOf(workTotal.toLong() to Paper, restTotal.toLong() to Green, longTotal.toLong() to Orange),
+        Modifier.padding(top = 12.dp, bottom = 8.dp),
+    )
+    Text(
+        "Planned session ${WorkoutMath.formatDuration(plan.totalSeconds * 1000L)}. " +
+            "Work ${WorkoutMath.formatDuration(workTotal * 1000L)}. " +
+            "Rest ${WorkoutMath.formatDuration((restTotal + longTotal) * 1000L)}." +
+            if (plan.capped) " The rest times are at the limit of the timer." else "",
+        color = Dim,
+        fontSize = 13.sp,
+    )
 }
 
 /** A number with a minus button and a plus button. */

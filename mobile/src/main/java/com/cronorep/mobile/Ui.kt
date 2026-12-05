@@ -3,18 +3,18 @@ package com.cronorep.mobile
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -144,12 +145,18 @@ fun Card(
 
 /** The main action of a page. One for each page. */
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Green) {
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.heightIn(min = 56.dp),
         shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = GreenInk),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Green,
+            contentColor = GreenInk,
+            disabledContainerColor = PanelHigh,
+            disabledContentColor = Dim,
+        ),
     ) { Text(text.uppercase(), style = labelStyle(20), maxLines = 1) }
 }
 
@@ -212,10 +219,43 @@ fun Metric(value: String, name: String, modifier: Modifier = Modifier, color: Co
 /** Work time and rest time as two parts of one bar. Nothing shows when both are 0. */
 @Composable
 fun WorkRestBar(workMs: Long, restMs: Long, modifier: Modifier = Modifier) {
-    if (workMs <= 0L && restMs <= 0L) return
-    Row(modifier.fillMaxWidth().clip(CircleShape)) {
-        if (workMs > 0L) Box(Modifier.weight(workMs.toFloat()).height(6.dp).background(Paper))
-        if (workMs > 0L && restMs > 0L) Spacer(Modifier.width(3.dp))
-        if (restMs > 0L) Box(Modifier.weight(restMs.toFloat()).height(6.dp).background(Green))
+    SplitBar(listOf(workMs to Paper, restMs to Green), modifier)
+}
+
+/** One bar cut in parts. The width of a part follows its number. Parts of 0 do not show. */
+@Composable
+fun SplitBar(parts: List<Pair<Long, Color>>, modifier: Modifier = Modifier) {
+    val shown = parts.filter { it.first > 0L }
+    if (shown.isEmpty()) return
+    Row(modifier.fillMaxWidth().clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        shown.forEach { (amount, color) ->
+            Box(Modifier.weight(amount.toFloat()).height(6.dp).background(color))
+        }
+    }
+}
+
+/** One choice of a group. The selected one is green. */
+@Composable
+fun ChoicePill(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(CircleShape)
+            .background(if (selected) Green else PanelHigh)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text.uppercase(),
+            color = if (selected) GreenInk else Paper,
+            style = labelStyle(18, spacing = 0.5f).copy(fontFeatureSettings = TABULAR),
+            maxLines = 1,
+        )
     }
 }

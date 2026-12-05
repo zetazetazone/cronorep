@@ -140,6 +140,20 @@ object WorkoutMath {
         return Totals(recent.size, recent.sumOf { it.workMs }, recent.sumOf { it.restMs })
     }
 
+    /**
+     * The workout time of each day, for a bar chart. [dayStarts] are the starts of
+     * the days, oldest first. A workout counts for the day that it started in.
+     * The last day has no end.
+     */
+    fun durationByDay(history: List<Workout>, dayStarts: List<Long>): List<Long> {
+        val totals = LongArray(dayStarts.size)
+        for (workout in history) {
+            val day = dayStarts.indexOfLast { it <= workout.startMs }
+            if (day >= 0) totals[day] += workout.durationMs
+        }
+        return totals.toList()
+    }
+
     /** Under 1 hour: "12:34". Longer: "1 h 05 min". */
     fun formatDuration(ms: Long): String {
         val seconds = ms.coerceAtLeast(0L) / 1000

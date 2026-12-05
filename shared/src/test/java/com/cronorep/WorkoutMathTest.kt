@@ -194,6 +194,22 @@ class WorkoutMathTest {
     }
 
     @Test
+    fun durationByDayPutsEachWorkoutInTheDayItStartedIn() {
+        val sets = listOf(set())
+        val history = listOf(
+            // Before the first day: not counted.
+            Workout(50L, 90L, sets),
+            // Day 1: two workouts.
+            Workout(100L, 130L, sets),
+            Workout(150L, 199L, sets),
+            // Day 3: starts in the day and ends after it.
+            Workout(390L, 450L, sets),
+        )
+        assertEquals(listOf(79L, 0L, 60L), WorkoutMath.durationByDay(history, listOf(100L, 200L, 300L)))
+        assertEquals(emptyList<Long>(), WorkoutMath.durationByDay(history, emptyList()))
+    }
+
+    @Test
     fun historyCodecSkipsLinesItCannotRead() {
         val decoded = WorkoutMath.decodeHistory("junk\n5,9|1,2,0\n\n7,8\n1,2|x,2,0\n3,4|1,2")
         assertEquals(listOf(Workout(5L, 9L, listOf(SetEntry(1L, 2L, false)))), decoded)

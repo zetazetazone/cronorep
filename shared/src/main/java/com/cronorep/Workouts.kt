@@ -10,7 +10,8 @@ import java.util.Locale
 
 /**
  * The workout log of this device and the workout that is open now.
- * The rules are in [WorkoutMath]. The log never leaves the device.
+ * The rules are in [WorkoutMath]. The app never sends the log. On the phone the
+ * user can share it as text ([WorkoutExport]).
  */
 object Workouts {
     private const val PREFS = "cronorep"

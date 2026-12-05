@@ -1,5 +1,7 @@
 package com.cronorep.mobile
 
+import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,8 +44,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cronorep.RestTimer
 import com.cronorep.SetEntry
 import com.cronorep.Workout
+import com.cronorep.WorkoutExport
 import com.cronorep.WorkoutMath
 import com.cronorep.Workouts
 import com.cronorep.formatWorkoutStart
@@ -117,7 +121,14 @@ fun StatsScreen(onFinish: () -> Unit, onDone: () -> Unit) {
                 }
             }
 
-            item { SectionTitle("Workouts") }
+            item {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Box(Modifier.weight(1f)) { SectionTitle("Workouts") }
+                    if (Workouts.history.isNotEmpty()) {
+                        QuietButton("Export", onClick = { shareLog(context) }, container = Panel)
+                    }
+                }
+            }
             if (Workouts.history.isEmpty()) {
                 item {
                     if (preview == null) {
@@ -165,8 +176,35 @@ fun StatsScreen(onFinish: () -> Unit, onDone: () -> Unit) {
                     }
                 }
             }
+            if (Workouts.history.isNotEmpty()) {
+                item {
+                    Text(
+                        "Export gives your log as text. Send it to an AI chat app to get tips for your training.",
+                        color = Dim,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                    )
+                }
+            }
         }
     }
+}
+
+/**
+ * Opens the Android share sheet with the log as text. The user chooses the app,
+ * for example an AI assistant. The app itself sends nothing.
+ */
+private fun shareLog(context: Context) {
+    // English dates: the rest of the text is English too.
+    val date = SimpleDateFormat("EEE d MMM yyyy HH:mm", Locale.US)
+    val text = WorkoutExport.text(Workouts.history, RestTimer.restSeconds, RestTimer.longRestSeconds) {
+        date.format(Date(it))
+    }
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_SUBJECT, "CronoRep workout log")
+        .putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, "Send your workout log"))
 }
 
 private val PagePadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp)

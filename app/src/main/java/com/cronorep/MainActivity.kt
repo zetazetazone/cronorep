@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,15 +39,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.CircularProgressIndicator
 import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.PositionIndicator
+import androidx.wear.compose.material.PositionIndicatorState
+import androidx.wear.compose.material.PositionIndicatorVisibility
 import androidx.wear.compose.material.Text
 import coil.ImageLoader
 import coil.compose.AsyncImage
@@ -77,11 +85,16 @@ class MainActivity : ComponentActivity() {
         LookSync.fetchLatest(this)
         // Debug only: adb shell am start -n com.cronorep/.MainActivity --ez paywall true
         val previewPaywall = BuildConfig.DEBUG && intent.getBooleanExtra("paywall", false)
+        // The first open goes to the settings, so the user sets the rest time before the first tap.
+        // The mark is saved when the user closes the settings, not before the user sees them.
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val firstOpen = !prefs.getBoolean(KEY_SETTINGS_SEEN, false)
+        val markSettingsSeen: () -> Unit = { prefs.edit().putBoolean(KEY_SETTINGS_SEEN, true).apply() }
 
         setContent {
             SideEffect { applyDim(Look.settings.saveBattery) }
             MaterialTheme {
-                var showSettings by rememberSaveable { mutableStateOf(false) }
+                var showSettings by rememberSaveable { mutableStateOf(firstOpen) }
                 var showStats by rememberSaveable { mutableStateOf(false) }
                 var showPaywall by rememberSaveable { mutableStateOf(previewPaywall) }
                 val startRest: (Boolean) -> Unit = { long ->
@@ -96,8 +109,12 @@ class MainActivity : ComponentActivity() {
                     BackHandler { showStats = false }
                     StatsScreen(onFinish = { finishWorkout() }, onDone = { showStats = false })
                 } else if (showSettings) {
-                    BackHandler { showSettings = false }
-                    SettingsScreen(onDone = { showSettings = false }, onStats = { showStats = true })
+                    val onDone = {
+                        markSettingsSeen()
+                        showSettings = false
+                    }
+                    BackHandler(onBack = onDone)
+                    SettingsScreen(onDone = onDone, onStats = { showStats = true })
                 } else {
                     TimerScreen(
                         onTap = { startRest(false) },
@@ -111,6 +128,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private companion object {
+        const val PREFS = "cronorep"
+        const val KEY_SETTINGS_SEEN = "settings_seen"
     }
 
     /** Test builds never lock, so development is not blocked. */
@@ -207,18 +229,6 @@ private fun TimerScreen(
             BackgroundKind.BLACK -> Unit
         }
 
-        // A new install, before any trial use: say at once that the trial time goes to our server.
-        // The buttons use the same place, so the note shows only without them.
-        if (!Billing.unlocked && Trial.usedMs == 0L && !showButtons) {
-            Text(
-                Trial.SERVER_NOTE,
-                color = Dim,
-                fontSize = 10.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 28.dp, end = 28.dp, bottom = 14.dp),
-            )
-        }
-
         if (startedAt == 0L) {
             Column(
                 modifier = Modifier.padding(bottom = textShift),
@@ -310,113 +320,150 @@ private fun DarkLayer() {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
 }
 
+/** 1.0 on the smallest round screen (192 dp). A bigger watch gets bigger controls. */
+@Composable
+internal fun screenScale(): Float = (LocalConfiguration.current.screenWidthDp / 192f).coerceIn(1f, 1.2f)
+
+/** The bar at the screen edge shows which settings page is open and that more pages follow. */
+private class PagerIndicatorState(private val pager: PagerState) : PositionIndicatorState {
+    override val positionFraction: Float
+        get() = if (pager.pageCount <= 1) {
+            0f
+        } else {
+            ((pager.currentPage + pager.currentPageOffsetFraction) / (pager.pageCount - 1)).coerceIn(0f, 1f)
+        }
+
+    override fun sizeFraction(scrollableContainerSizePx: Float) = 1f / pager.pageCount.coerceAtLeast(1)
+
+    override fun visibility(scrollableContainerSizePx: Float) = PositionIndicatorVisibility.Show
+}
+
 @Composable
 private fun SettingsScreen(onDone: () -> Unit, onStats: () -> Unit) {
     val context = LocalContext.current
-    val trialCode = remember { TrialSync.shortCode(context) }
-    // Page 0: the +/- control. Page 1 (swipe): the preset bubbles. Page 2: the look.
-    // Page 3: the long rest time and the stats.
+    // Page 0: the rest time. Page 1 (swipe up): the long rest time. Page 2: the settings.
+    // Page 3, only before the unlock: the privacy note of the trial.
     // Each page fills the screen, so its content is always in the center.
-    VerticalPager(
-        state = rememberPagerState(pageCount = { 4 }),
-        modifier = Modifier.fillMaxSize().background(Color.Black),
-    ) { page ->
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (page == 0) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Rest time", color = Dim, fontSize = 13.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Button(
-                            onClick = { RestTimer.changeRest(context, -RestTimer.STEP_SECONDS) },
-                            colors = ButtonDefaults.secondaryButtonColors(),
-                        ) { Text("-", fontSize = 26.sp) }
-                        Text(
-                            formatTime(RestTimer.restSeconds.toLong()),
-                            color = Color.White,
-                            fontSize = 34.sp,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
-                        Button(
-                            onClick = { RestTimer.changeRest(context, RestTimer.STEP_SECONDS) },
-                            colors = ButtonDefaults.secondaryButtonColors(),
-                        ) { Text("+", fontSize = 26.sp) }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = onDone,
-                        modifier = Modifier.width(90.dp).height(38.dp),
-                        colors = ButtonDefaults.buttonColors(backgroundColor = Green, contentColor = Color.Black),
-                    ) { Text("OK", fontWeight = FontWeight.Bold) }
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        if (Billing.unlocked) {
-                            "Unlocked. Thank you!"
-                        } else if (Trial.remainingMinutes > 0) {
-                            "Free trial: ${Trial.remainingText} left"
-                        } else {
-                            "Free trial ended"
-                        },
-                        color = Dim,
-                        fontSize = 11.sp,
+    val pagerState = rememberPagerState(pageCount = { if (Billing.unlocked) 3 else 4 })
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        VerticalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when (page) {
+                    0 -> RestTimePage(
+                        title = "Rest time",
+                        seconds = RestTimer.restSeconds,
+                        presets = RestTimer.PRESETS_SECONDS,
+                        onStep = { RestTimer.changeRest(context, it) },
+                        onPreset = { RestTimer.setRest(context, it) },
+                        onDone = onDone,
                     )
-                    if (!Billing.unlocked) {
-                        Text(
-                            Trial.SERVER_NOTE,
-                            color = Dim,
-                            fontSize = 10.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 24.dp),
-                        )
-                        if (trialCode != null) {
-                            Text(
-                                "Trial code: $trialCode",
-                                color = Dim,
-                                fontSize = 10.sp,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
+                    1 -> RestTimePage(
+                        title = "Long rest",
+                        seconds = RestTimer.longRestSeconds,
+                        presets = RestTimer.LONG_PRESETS_SECONDS,
+                        onStep = { RestTimer.changeLongRest(context, it) },
+                        onPreset = { RestTimer.setLongRest(context, it) },
+                        onDone = onDone,
+                    )
+                    2 -> SettingsPage(onStats)
+                    else -> PrivacyPage()
                 }
-            } else if (page == 1) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RestTimer.PRESETS_SECONDS.chunked(2).forEach { rowPresets ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            rowPresets.forEach { seconds ->
-                                PresetBubble(
-                                    seconds = seconds,
-                                    selected = seconds == RestTimer.restSeconds,
-                                    onClick = {
-                                        RestTimer.setRest(context, seconds)
-                                        onDone()
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            } else if (page == 2) {
-                LookPage()
-            } else {
-                WorkoutPage(onStats)
             }
         }
+        PositionIndicator(
+            state = remember(pagerState) { PagerIndicatorState(pagerState) },
+            indicatorHeight = 50.dp,
+            indicatorWidth = 4.dp,
+            paddingHorizontal = 5.dp,
+        )
+    }
+}
+
+/** One time with - and + at its sides, four preset times under it, then Done. */
+@Composable
+private fun RestTimePage(
+    title: String,
+    seconds: Int,
+    presets: List<Int>,
+    onStep: (Int) -> Unit,
+    onPreset: (Int) -> Unit,
+    onDone: () -> Unit,
+) {
+    val scale = screenScale()
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, color = Dim, fontSize = (13 * scale).sp)
+        Spacer(Modifier.height((2 * scale).dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepButton("-", scale) { onStep(-RestTimer.STEP_SECONDS) }
+            // A fixed width: the buttons do not move when the digits change.
+            Text(
+                formatTime(seconds.toLong()),
+                color = Color.White,
+                fontSize = (30 * scale).sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.width((80 * scale).dp),
+            )
+            StepButton("+", scale) { onStep(RestTimer.STEP_SECONDS) }
+        }
+        Spacer(Modifier.height((6 * scale).dp))
+        Row(horizontalArrangement = Arrangement.spacedBy((4 * scale).dp)) {
+            presets.forEach { preset ->
+                PresetPill(preset, selected = preset == seconds, scale = scale) { onPreset(preset) }
+            }
+        }
+        Spacer(Modifier.height((6 * scale).dp))
+        Button(
+            onClick = onDone,
+            modifier = Modifier.width((90 * scale).dp).height((34 * scale).dp),
+            colors = ButtonDefaults.buttonColors(backgroundColor = Green, contentColor = Color.Black),
+        ) { Text("Done", fontSize = (14 * scale).sp, fontWeight = FontWeight.Bold) }
     }
 }
 
 @Composable
-private fun LookPage() {
+private fun StepButton(label: String, scale: Float, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.size((44 * scale).dp),
+        colors = ButtonDefaults.secondaryButtonColors(),
+    ) { Text(label, fontSize = (24 * scale).sp) }
+}
+
+@Composable
+private fun PresetPill(seconds: Int, selected: Boolean, scale: Float, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.width((38 * scale).dp).height((32 * scale).dp),
+        colors = if (selected) {
+            ButtonDefaults.buttonColors(backgroundColor = Green, contentColor = Color.Black)
+        } else {
+            ButtonDefaults.secondaryButtonColors()
+        },
+    ) { Text(formatTime(seconds.toLong()), fontSize = (11 * scale).sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+}
+
+/** The look of the timer, the way to the stats and the trial time that is left. */
+@Composable
+private fun SettingsPage(onStats: () -> Unit) {
     val context = LocalContext.current
     val look = Look.settings
+    val scale = screenScale()
+    val gap = (5 * scale).dp
+    val halfWidth = (62 * scale).dp
+    val fullWidth = halfWidth * 2 + gap
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(gap),
     ) {
-        Text("Look", color = Dim, fontSize = 13.sp)
-        LookButton(if (look.minimalist) "Minimal on" else "Minimal off", look.minimalist) {
-            Look.update(context, look.copy(minimalist = !look.minimalist))
-        }
-        LookButton(if (look.saveBattery) "Dim on" else "Dim off", look.saveBattery) {
-            Look.update(context, look.copy(saveBattery = !look.saveBattery))
+        Text("Settings", color = Dim, fontSize = (13 * scale).sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            LookButton("Minimal", look.minimalist, halfWidth, scale) {
+                Look.update(context, look.copy(minimalist = !look.minimalist))
+            }
+            LookButton("Dim", look.saveBattery, halfWidth, scale) {
+                Look.update(context, look.copy(saveBattery = !look.saveBattery))
+            }
         }
         val backgroundName = when (look.background) {
             BackgroundKind.BLACK -> "Black"
@@ -424,23 +471,72 @@ private fun LookPage() {
             BackgroundKind.GIF_RANDOM -> "GIF"
             BackgroundKind.GIF_FIXED -> "My GIF"
         }
-        LookButton("Back: $backgroundName", look.background != BackgroundKind.BLACK) {
+        LookButton("Back: $backgroundName", look.background != BackgroundKind.BLACK, fullWidth, scale) {
             Look.update(context, look.withNextBackground())
         }
+        Button(
+            onClick = onStats,
+            modifier = Modifier.width(fullWidth).height((34 * scale).dp),
+            colors = ButtonDefaults.buttonColors(backgroundColor = Green, contentColor = Color.Black),
+        ) { Text("Stats", fontSize = (14 * scale).sp, fontWeight = FontWeight.Bold) }
+        Text(
+            if (Billing.unlocked) {
+                "Unlocked. Thank you!"
+            } else if (Trial.remainingMinutes > 0) {
+                "Free trial: ${Trial.remainingText} left"
+            } else {
+                "Free trial ended"
+            },
+            color = Dim,
+            fontSize = (10 * scale).sp,
+            lineHeight = (12 * scale).sp,
+        )
     }
 }
 
+/** Orange = on. The screen reader says "On" or "Off", because the label has no such word. */
 @Composable
-private fun LookButton(label: String, active: Boolean, onClick: () -> Unit) {
+private fun LookButton(label: String, active: Boolean, width: Dp, scale: Float, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = Modifier.width(120.dp).height(32.dp),
+        modifier = Modifier
+            .width(width)
+            .height((32 * scale).dp)
+            .semantics { stateDescription = if (active) "On" else "Off" },
         colors = if (active) {
             ButtonDefaults.buttonColors(backgroundColor = Orange, contentColor = Color.Black)
         } else {
             ButtonDefaults.secondaryButtonColors()
         },
-    ) { Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+    ) { Text(label, fontSize = (12 * scale).sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+}
+
+/**
+ * The trial note and the Trial code. The privacy policy tells users to find the
+ * Trial code in the app settings, so this page must stay while the trial sync runs.
+ */
+@Composable
+private fun PrivacyPage() {
+    val context = LocalContext.current
+    val trialCode = remember { TrialSync.shortCode(context) }
+    val scale = screenScale()
+    Column(
+        modifier = Modifier.padding(horizontal = (26 * scale).dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy((4 * scale).dp),
+    ) {
+        Text("Privacy", color = Dim, fontSize = (13 * scale).sp)
+        Text(
+            Trial.SERVER_NOTE,
+            color = Dim,
+            fontSize = (10 * scale).sp,
+            lineHeight = (13 * scale).sp,
+            textAlign = TextAlign.Center,
+        )
+        if (trialCode != null) {
+            Text("Trial code: $trialCode", color = Color.White, fontSize = (11 * scale).sp)
+        }
+    }
 }
 
 @Composable
@@ -471,20 +567,7 @@ private fun PaywallScreen(onUnlock: () -> Unit) {
             Text(it, color = Dim, fontSize = 11.sp, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(6.dp))
-        Text(Trial.SERVER_NOTE, color = Dim, fontSize = 10.sp, textAlign = TextAlign.Center)
+        Text(Trial.SERVER_NOTE, color = Dim, fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center)
         Text("Privacy: $privacyPolicyUrl", color = Dim, fontSize = 8.sp, textAlign = TextAlign.Center)
     }
-}
-
-@Composable
-private fun PresetBubble(seconds: Int, selected: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.size(64.dp),
-        colors = if (selected) {
-            ButtonDefaults.buttonColors(backgroundColor = Green, contentColor = Color.Black)
-        } else {
-            ButtonDefaults.secondaryButtonColors()
-        },
-    ) { Text(formatTime(seconds.toLong()), fontSize = 17.sp, fontWeight = FontWeight.Bold) }
 }

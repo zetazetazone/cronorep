@@ -14,6 +14,7 @@ object RestTimer {
     const val MAX_REST_SECONDS = 600
     const val STEP_SECONDS = 5
     val PRESETS_SECONDS = listOf(30, 60, 90, 120)
+    val LONG_PRESETS_SECONDS = listOf(120, 150, 180, 300)
 
     private const val PREFS = "cronorep"
     private const val KEY_REST = "rest_seconds"

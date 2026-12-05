@@ -38,7 +38,7 @@ CronoRep solo necesita **un toque en cualquier parte de la pantalla**. Tu reloj 
 | 📳 **Una vibración larga** | El descanso terminó, también con la muñeca abajo. |
 | ➕ **Cuenta hacia arriba** | Ves cuánto tiempo te pasas. |
 | ✋ **Mantén pulsado para el tiempo** | Cambia el descanso en pasos de 5 segundos. |
-| 🔢 **Tiempos fijos** | Desliza para 0:30, 1:00, 1:30 y 2:00. |
+| 🔢 **Tiempos fijos** | Un toque para 0:30, 1:00, 1:30 o 2:00. Descanso largo: 2:00, 2:30, 3:00 o 5:00. |
 | 📊 **Estadísticas** | La app guarda cada sesión: series, tiempo de trabajo y tiempo de descanso. **Long** empieza un descanso más largo y marca un ejercicio nuevo. **End** abre las estadísticas. **Finish workout** guarda el entrenamiento. |
 | 🎞️ **GIFs de gimnasio** | Un GIF divertido opcional detrás del temporizador. Uno nuevo en cada descanso. |
 | 🎨 **A tu gusto** | Modo minimalista, modo ahorro de batería y fondos: negro, degradados de color o GIFs de gimnasio. |

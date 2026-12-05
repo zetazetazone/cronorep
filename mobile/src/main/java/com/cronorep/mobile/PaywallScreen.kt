@@ -45,7 +45,7 @@ fun PaywallScreen(onUnlock: () -> Unit, onClose: () -> Unit) {
             .padding(start = 24.dp, top = 12.dp, end = 24.dp, bottom = 8.dp),
     ) {
         // On a short screen this part scrolls. The button below it always stays on screen.
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             RoundIconButton(
                 icon = R.drawable.ic_x,
                 description = "Close",

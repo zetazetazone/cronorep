@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CronoRep: temporizador de descanso para tu reloj</title>
-<meta name="description" content="Toca tu reloj en cualquier parte para empezar el descanso. Tu muñeca vibra cuando termina. CronoRep para Wear OS y Apple Watch, en Google Play y el App Store.">
+<meta name="description" content="Toca tu reloj en cualquier parte para empezar el descanso. Tu muñeca vibra cuando termina. CronoRep para Apple Watch en el App Store, y muy pronto para Wear OS en Google Play.">
 <meta name="theme-color" content="#111418">
 <meta name="apple-itunes-app" content="app-id=6834925956">
 <meta property="og:title" content="CronoRep: temporizador de descanso para tu reloj">
@@ -215,6 +215,39 @@ h2{font-weight:800;font-size:clamp(32px,4.2vw,52px);line-height:1.08;letter-spac
 footer{border-top:1px solid var(--line);padding:32px 0 48px;color:var(--muted);font-size:14px}
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 footer a{text-decoration:none}
+/* Wear OS waitlist dialog (until the Google Play listing is public) */
+dialog{border:1px solid var(--line);background:var(--ink-2);color:var(--text);border-radius:24px;padding:28px;width:min(480px,100% - 32px);margin:auto}
+dialog::backdrop{background:rgb(5 7 9 / .72);backdrop-filter:blur(4px)}
+dialog[open]{animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.98)}}
+@media (prefers-reduced-motion:reduce){dialog[open]{animation:none}}
+.dlg-head{display:flex;justify-content:space-between;align-items:start;gap:16px;margin-bottom:20px}
+.dlg-head h2{font-size:26px;max-width:none}
+.dlg-head p{color:var(--muted);margin-top:12px}
+dialog:has(form.ok) .dlg-head p{display:none}
+.x{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;font-size:22px;line-height:1}
+.x:hover{color:var(--text)}
+.wl{display:grid;gap:14px;text-align:left}
+.field{display:flex;gap:8px;background:var(--ink);border:1px solid var(--line);border-radius:14px;padding:6px;transition:border-color .2s}
+.field:focus-within{border-color:var(--green)}
+.field input{flex:1;min-width:0;background:transparent;border:0;color:var(--text);font:500 17px var(--sans);padding:10px 12px;outline:none}
+.field input::placeholder{color:#6b7280}
+.go{border:0;border-radius:10px;background:var(--green);color:var(--green-ink);font:700 17px var(--sans);padding:0 22px;min-height:50px;cursor:pointer;white-space:nowrap;transition:filter .2s,transform .15s}
+.go:hover{filter:brightness(1.08)}
+.go:active{transform:scale(.97)}
+.go[disabled]{opacity:.6;cursor:progress}
+.note{font-size:14px;color:var(--muted)}
+.msg{font-size:15px}
+.msg:empty{display:none}
+.msg.err{color:#fca5a5}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.done{display:none;text-align:center;padding:8px 0}
+.done svg{width:56px;height:56px;color:var(--green);margin:0 auto 12px}
+.done h3{font-size:24px}
+.done p{color:var(--muted);margin-top:6px}
+.wl.ok>*:not(.done){display:none}
+.wl.ok .done{display:block}
+@media (max-width:480px){dialog{padding:24px 20px}.field{flex-wrap:wrap}.go{flex:1 1 100%}}
 .badge{display:inline-flex;align-items:center;height:54px;transition:transform .15s}
 .badge:active{transform:scale(.97)}
 .badge img{height:54px;width:auto;display:block}
@@ -302,6 +335,7 @@ footer a:hover{color:var(--text)}
   <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
   <symbol id="i-eye-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></g></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.9 5.8 3.9 9.5s-1.3 6.9-3.9 9.5c-2.6-2.6-3.9-5.8-3.9-9.5S9.4 5.1 12 2.5z"/></g></symbol>
+  <symbol id="i-done" viewBox="0 0 56 56"><circle cx="28" cy="28" r="25" fill="none" stroke="currentColor" stroke-width="3"/><path fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" d="M17 29l7.5 7.5L40 21"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
 </svg>
 
@@ -507,10 +541,35 @@ footer a:hover{color:var(--text)}
   </div>
 </footer>
 
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <div class="dlg-head">
+    <div><h2 id="dlg-title" data-i18n="dlg_h">CronoRep para Wear OS</h2><p data-i18n="dlg_p">Muy pronto en Google Play. Déjanos tu email y te avisamos el día que salga.</p></div>
+    <button class="x" type="button" data-close aria-label="Cerrar" data-i18n-label="close">&times;</button>
+  </div>
+  <form class="wl" novalidate>
+    <div class="field">
+      <input type="email" name="email" required autocomplete="email" inputmode="email" placeholder="tu@email.com" aria-label="Dirección de email" data-i18n-ph="email_ph" data-i18n-label="email_label">
+      <button class="go" type="submit" data-i18n="wl_go">Avísame</button>
+    </div>
+    <div class="hp" aria-hidden="true"><label>Company <input type="text" name="company" tabindex="-1" autocomplete="off"></label></div>
+    <p class="msg" role="status"></p>
+    <p class="note" data-i18n="note">Un solo email cuando salga. Sin spam.</p>
+    <div class="done">
+      <svg aria-hidden="true"><use href="#i-done"/></svg>
+      <h3 data-i18n="done_h">Ya estás en la lista.</h3>
+      <p data-i18n="done_p">Te enviamos un email cuando CronoRep esté en Google Play.</p>
+    </div>
+  </form>
+</dialog>
+
 <script>
 /* ---- store links ---- */
+// Google Play: the listing is not public yet (closed testing). While this is
+// empty, the Google Play badge opens the Wear OS waitlist. On launch day put
+// "https://play.google.com/store/apps/details?id=com.cronorep" here.
+const WAITLIST_API = "https://br-shy-rice-baztg4iq-waitlist.compute.c-8.eu-central-1.aws.neon.tech/";
 const STORE = {
-  android: "https://play.google.com/store/apps/details?id=com.cronorep",
+  android: "",
   ios: "https://apps.apple.com/app/id6834925956"
 };
 
@@ -521,9 +580,22 @@ const STORE = {
 const I18N = {
   en: {
     title: "CronoRep: Gym rest timer for your watch",
-    desc: "Tap anywhere on your watch to start your rest. Your wrist buzzes when it ends. CronoRep for Wear OS and Apple Watch, on Google Play and the App Store.",
+    desc: "Tap anywhere on your watch to start your rest. Your wrist buzzes when it ends. CronoRep for Apple Watch on the App Store, and soon for Wear OS on Google Play.",
     badge_ios: "Download on the App Store",
     badge_android: "Get it on Google Play",
+    dlg_h: "CronoRep for Wear OS",
+    dlg_p: "Coming soon to Google Play. Leave your email and we tell you on launch day.",
+    close: "Close",
+    email_ph: "you@email.com",
+    email_label: "Email address",
+    wl_go: "Notify me",
+    note: "One email on launch day. No spam.",
+    done_h: "You are on the list.",
+    done_p: "We send you one email when CronoRep is on Google Play.",
+    err_email: "Please check your email address.",
+    joining: "Sending…",
+    err_rate: "Too many tries. Please wait a few minutes.",
+    err_fail: "That did not work. Please try again.",
     lang_label: "Language",
     lang_auto: "Auto",
     lang_auto_sub: "From your device: {l}",
@@ -590,9 +662,13 @@ const I18N = {
   },
   es: {
     title: "CronoRep: temporizador de descanso para tu reloj",
-    desc: "Toca tu reloj en cualquier parte para empezar el descanso. Tu muñeca vibra cuando termina. CronoRep para Wear OS y Apple Watch, en Google Play y el App Store.",
+    desc: "Toca tu reloj en cualquier parte para empezar el descanso. Tu muñeca vibra cuando termina. CronoRep para Apple Watch en el App Store, y muy pronto para Wear OS en Google Play.",
     badge_ios: "Consíguelo en el App Store",
     badge_android: "Disponible en Google Play",
+    err_email: "Revisa tu dirección de email.",
+    joining: "Enviando…",
+    err_rate: "Demasiados intentos. Espera unos minutos.",
+    err_fail: "No funcionó. Inténtalo otra vez.",
     lang_label: "Idioma",
     lang_auto: "Automático",
     lang_auto_sub: "Según tu dispositivo: {l}",
@@ -704,7 +780,7 @@ function applyLang() {
   const sfx = LANG === "es" ? "-es" : "";
   document.querySelectorAll("a.badge").forEach(a => {
     const ios = a.dataset.store === "ios";
-    if (!ios) a.href = STORE.android + "&hl=" + LANG;
+    if (!ios && STORE.android) a.href = STORE.android + "&hl=" + LANG;
     a.querySelector("img").src = ios ? "assets/app-store-badge" + sfx + ".svg" : "assets/google-play-badge" + sfx + ".png";
   });
 }
@@ -762,8 +838,9 @@ document.querySelectorAll("[data-store]").forEach(a => {
   const p = a.dataset.store;
   const badge = document.createElement("a");
   badge.className = "badge badge-" + p;
-  badge.href = STORE[p];
-  badge.rel = "noopener";
+  badge.href = STORE[p] || "#download";
+  if (STORE[p]) badge.rel = "noopener";
+  else badge.addEventListener("click", e => { e.preventDefault(); openWaitlist(); });
   badge.dataset.store = p;
   badge.innerHTML = p === "ios"
     ? '<img src="assets/app-store-badge-es.svg" alt="Consíguelo en el App Store" data-i18n-alt="badge_ios" width="160" height="54">'
@@ -771,6 +848,50 @@ document.querySelectorAll("[data-store]").forEach(a => {
   a.replaceWith(badge);
 });
 initLang();
+
+/* ---- Wear OS waitlist (until Google Play is public) ---- */
+const dlg = document.getElementById("dlg");
+const wl = dlg.querySelector("form");
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
+function openWaitlist() {
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+  if (!wl.classList.contains("ok")) wl.email.focus();
+}
+dlg.querySelector("[data-close]").addEventListener("click", () => dlg.close());
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+wl.addEventListener("submit", async e => {
+  e.preventDefault();
+  const msg = wl.querySelector(".msg");
+  const btn = wl.querySelector(".go");
+  const email = wl.email.value.trim();
+  msg.className = "msg";
+  msg.textContent = "";
+  if (!EMAIL_RE.test(email)) {
+    msg.textContent = t("err_email");
+    msg.classList.add("err");
+    wl.email.focus();
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = t("joining");
+  try {
+    const res = await fetch(WAITLIST_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      // The language tells us which language the launch email needs.
+      body: JSON.stringify({ email, platform: "android", lang: langPick === "auto" ? (navigator.language || "") : langPick, company: wl.company.value })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || res.status);
+    wl.classList.add("ok");
+  } catch (err) {
+    msg.textContent = t(String(err.message) === "rate" ? "err_rate" : "err_fail");
+    msg.classList.add("err");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = t("wl_go");
+  }
+});
 
 /* ---- live watch demo: same behavior as the app, 10 s rest ---- */
 (() => {

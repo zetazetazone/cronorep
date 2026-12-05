@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
                 var showStats by rememberSaveable { mutableStateOf(false) }
+                var showPlan by rememberSaveable { mutableStateOf(false) }
                 var showPaywall by rememberSaveable { mutableStateOf(previewPaywall) }
                 val startRest: (Boolean) -> Unit = { long ->
                     Trial.flush(this)
@@ -87,6 +88,8 @@ class MainActivity : ComponentActivity() {
                 val page = when {
                     showPaywall && !Billing.unlocked -> Page.PAYWALL
                     showStats -> Page.STATS
+                    // The plan page opens from the settings and goes back to them.
+                    showSettings && showPlan -> Page.PLAN
                     showSettings -> Page.SETTINGS
                     else -> Page.TIMER
                 }
@@ -105,9 +108,13 @@ class MainActivity : ComponentActivity() {
                             BackHandler { showStats = false }
                             StatsScreen(onFinish = { finishWorkout() }, onDone = { showStats = false })
                         }
+                        Page.PLAN -> {
+                            BackHandler { showPlan = false }
+                            PlanScreen(onDone = { showPlan = false })
+                        }
                         Page.SETTINGS -> {
                             BackHandler { showSettings = false }
-                            SettingsScreen(onDone = { showSettings = false })
+                            SettingsScreen(onDone = { showSettings = false }, onPlan = { showPlan = true })
                         }
                         Page.TIMER -> {
                             // Android 8 to 11 finish the activity on Back, and that stops a running timer.
@@ -128,7 +135,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private enum class Page { TIMER, SETTINGS, STATS, PAYWALL }
+    private enum class Page { TIMER, SETTINGS, PLAN, STATS, PAYWALL }
 
     /** Test builds never lock, so development is not blocked. */
     private fun isLocked() = !Billing.unlocked && Trial.expired && !BuildConfig.DEBUG

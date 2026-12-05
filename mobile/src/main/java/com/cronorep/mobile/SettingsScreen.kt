@@ -66,7 +66,7 @@ import com.cronorep.formatTime
 
 /** Rest time and the look of the timer. Look changes also go to the watch. */
 @Composable
-fun SettingsScreen(onDone: () -> Unit) {
+fun SettingsScreen(onDone: () -> Unit, onPlan: () -> Unit) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val trialCode = remember { TrialSync.shortCode(context) }
@@ -122,6 +122,10 @@ fun SettingsScreen(onDone: () -> Unit) {
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
+        }
+
+        fullRow {
+            QuietButton("Plan a session", onClick = onPlan, modifier = Modifier.fillMaxWidth(), container = Panel)
         }
 
         fullRow { SectionTitle("Look") }

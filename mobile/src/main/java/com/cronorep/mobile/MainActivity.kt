@@ -14,6 +14,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.SideEffect
@@ -60,11 +65,17 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(
                 colorScheme = darkColorScheme(
                     primary = Green,
-                    onPrimary = Color.Black,
+                    onPrimary = GreenInk,
                     secondary = Orange,
                     background = Color.Black,
+                    onBackground = Paper,
                     surface = Panel,
-                )
+                    onSurface = Paper,
+                    surfaceVariant = PanelHigh,
+                    onSurfaceVariant = Dim,
+                    outline = Line,
+                ),
+                typography = AppTypography,
             ) {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
                 var showStats by rememberSaveable { mutableStateOf(false) }
@@ -73,31 +84,51 @@ class MainActivity : ComponentActivity() {
                     Trial.flush(this)
                     if (isLocked()) showPaywall = true else restartTimer(long)
                 }
-                if (showPaywall && !Billing.unlocked) {
-                    BackHandler { showPaywall = false }
-                    PaywallScreen(onUnlock = { Billing.buy(this) })
-                } else if (showStats) {
-                    BackHandler { showStats = false }
-                    StatsScreen(onFinish = { finishWorkout() }, onDone = { showStats = false })
-                } else if (showSettings) {
-                    BackHandler { showSettings = false }
-                    SettingsScreen(onDone = { showSettings = false })
-                } else {
-                    // Android 8 to 11 finish the activity on Back, and that stops a running timer.
-                    BackHandler(enabled = RestTimer.startedAt != 0L) { moveTaskToBack(true) }
-                    TimerScreen(
-                        onTap = { startRest(false) },
-                        onLongRest = { startRest(true) },
-                        onOpenSettings = {
-                            Trial.flush(this)
-                            showSettings = true
-                        },
-                        onStats = { showStats = true },
-                    )
+                val page = when {
+                    showPaywall && !Billing.unlocked -> Page.PAYWALL
+                    showStats -> Page.STATS
+                    showSettings -> Page.SETTINGS
+                    else -> Page.TIMER
+                }
+                // A short fade between pages. The system setting "remove animations" turns it off.
+                AnimatedContent(
+                    targetState = page,
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                    label = "page",
+                ) { shown ->
+                    when (shown) {
+                        Page.PAYWALL -> {
+                            BackHandler { showPaywall = false }
+                            PaywallScreen(onUnlock = { Billing.buy(this@MainActivity) }, onClose = { showPaywall = false })
+                        }
+                        Page.STATS -> {
+                            BackHandler { showStats = false }
+                            StatsScreen(onFinish = { finishWorkout() }, onDone = { showStats = false })
+                        }
+                        Page.SETTINGS -> {
+                            BackHandler { showSettings = false }
+                            SettingsScreen(onDone = { showSettings = false })
+                        }
+                        Page.TIMER -> {
+                            // Android 8 to 11 finish the activity on Back, and that stops a running timer.
+                            BackHandler(enabled = RestTimer.startedAt != 0L) { moveTaskToBack(true) }
+                            TimerScreen(
+                                onTap = { startRest(false) },
+                                onLongRest = { startRest(true) },
+                                onOpenSettings = {
+                                    Trial.flush(this@MainActivity)
+                                    showSettings = true
+                                },
+                                onStats = { showStats = true },
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+
+    private enum class Page { TIMER, SETTINGS, STATS, PAYWALL }
 
     /** Test builds never lock, so development is not blocked. */
     private fun isLocked() = !Billing.unlocked && Trial.expired && !BuildConfig.DEBUG

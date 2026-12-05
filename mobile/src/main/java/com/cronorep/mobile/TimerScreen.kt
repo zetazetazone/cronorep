@@ -1,6 +1,7 @@
 package com.cronorep.mobile
 
 import android.os.SystemClock
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -11,17 +12,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,8 +36,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -88,11 +91,20 @@ fun TimerScreen(onTap: () -> Unit, onLongRest: () -> Unit, onOpenSettings: () ->
             ),
         contentAlignment = Alignment.Center,
     ) {
-        // Sizes come from the screen width. Dividing by the font scale (toSp) keeps the drawn size fixed in dp,
+        // The ring is as wide as the screen. On a short or wide screen the height sets the limit.
+        val ring = minOf(maxWidth, maxHeight * 0.62f)
+        // Sizes come from the ring. Dividing by the font scale (toSp) keeps the drawn size fixed in dp,
         // so the digits always fit inside the ring.
-        val idleTimeSize = with(LocalDensity.current) { (maxWidth * 0.25f).toSp() }
-        val timeLeftSize = with(LocalDensity.current) { (maxWidth * 0.26f).toSp() }
-        val overtimeSize = with(LocalDensity.current) { (maxWidth * 0.21f).toSp() }
+        val timeSize = with(LocalDensity.current) { (ring * 0.34f).toSp() }
+        val overtimeSize = with(LocalDensity.current) { (ring * 0.28f).toSp() }
+        val longOvertimeSize = with(LocalDensity.current) { (ring * 0.21f).toSp() }
+
+        val running = startedAt != 0L
+        val totalMs = RestTimer.runSeconds * 1000L
+        val elapsedMs = if (running) (now - startedAt).coerceAtLeast(0L) else 0L
+        val resting = !running || elapsedMs < totalMs
+        // Green changes to orange at the rest end.
+        val stateColor by animateColorAsState(if (resting) Green else Orange, label = "state")
 
         LookBackground(look)
 
@@ -104,103 +116,129 @@ fun TimerScreen(onTap: () -> Unit, onLongRest: () -> Unit, onOpenSettings: () ->
                 color = Dim,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 24.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding()
+                    .padding(horizontal = 28.dp, vertical = 20.dp),
             )
         }
 
-        if (startedAt == 0L) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("TAP TO START", color = Green, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    formatTime(RestTimer.restSeconds.toLong()),
-                    color = Color.White,
-                    fontSize = idleTimeSize,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text("Hold to set time", color = Dim, fontSize = 16.sp)
-            }
-        } else {
-            val totalMs = RestTimer.runSeconds * 1000L
-            val elapsedMs = (now - startedAt).coerceAtLeast(0L)
-            val resting = elapsedMs < totalMs
+        if (!look.minimalist) {
+            ProgressRing(
+                // The idle screen shows the empty ring, so nothing moves at the first tap.
+                progress = when {
+                    !running -> 0f
+                    resting -> 1f - elapsedMs.toFloat() / totalMs
+                    else -> 1f
+                },
+                color = stateColor,
+                modifier = Modifier.size(ring).padding(24.dp),
+            )
+        }
 
-            if (!look.minimalist) {
-                ProgressRing(
-                    progress = if (resting) 1f - elapsedMs.toFloat() / totalMs else 1f,
-                    color = if (resting) Green else Orange,
-                    modifier = Modifier.fillMaxWidth().padding(20.dp).aspectRatio(1f),
-                )
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!running) {
+                Text("TAP TO START", color = Green, style = labelStyle(24, spacing = 3f))
+                BigTime(formatTime(RestTimer.restSeconds.toLong()), Paper, timeSize)
+                Text("Hold to set time", color = Dim, fontSize = 15.sp)
+            } else {
                 if (resting) {
                     val remainingSeconds = (totalMs - elapsedMs + 999) / 1000
-                    Text("REST", color = Green, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        formatTime(remainingSeconds),
-                        color = Color.White,
-                        fontSize = timeLeftSize,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+                    Text("REST", color = stateColor, style = labelStyle(26, spacing = 4f))
+                    BigTime(formatTime(remainingSeconds), Paper, timeSize)
                 } else {
-                    Text("GO", color = Orange, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "+" + formatTime((elapsedMs - totalMs) / 1000),
-                        color = Orange,
-                        fontSize = overtimeSize,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+                    val overtime = "+" + formatTime((elapsedMs - totalMs) / 1000)
+                    Text("GO", color = stateColor, style = labelStyle(26, spacing = 4f))
+                    // More than 99 minutes: smaller digits, so the time stays inside the ring.
+                    BigTime(overtime, stateColor, if (overtime.length <= 6) overtimeSize else longOvertimeSize)
                 }
                 if (!look.minimalist) {
                     // During the rest: the set that is done. After the rest end: the next set.
-                    val set = workout?.let { "set ${if (resting) it.setNumber else it.setNumber + 1} · " } ?: ""
-                    Text(set + "total " + formatTime(elapsedMs / 1000), color = Dim, fontSize = 18.sp)
+                    val setNumber = workout?.let { if (resting) it.setNumber else it.setNumber + 1 }
+                    Text(
+                        buildAnnotatedString {
+                            if (setNumber != null) {
+                                withStyle(SpanStyle(color = Paper, fontWeight = FontWeight.SemiBold)) {
+                                    append("Set $setNumber")
+                                }
+                                append("  ·  ")
+                            }
+                            append("total " + formatTime(elapsedMs / 1000))
+                        },
+                        color = Dim,
+                        style = TextStyle(fontSize = 17.sp, fontFeatureSettings = TABULAR),
+                    )
                 }
             }
         }
 
-        TextButton(
+        RoundIconButton(
+            icon = R.drawable.ic_chart_bar,
+            description = "Stats",
             onClick = onStats,
-            modifier = Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(8.dp),
-        ) { Text("Stats", color = Dim, fontSize = 16.sp) }
+            modifier = Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(12.dp),
+            container = OverlayPanel,
+        )
 
-        TextButton(
+        RoundIconButton(
+            icon = R.drawable.ic_gear_six,
+            description = "Settings",
             onClick = onOpenSettings,
-            modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp),
-        ) { Text("Settings", color = Dim, fontSize = 16.sp) }
+            modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(12.dp),
+            container = OverlayPanel,
+        )
 
         if (showButtons) {
             Row(
-                modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 24.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().fillMaxWidth()
+                    .padding(horizontal = 20.dp).padding(bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Button(
+                QuietButton(
+                    "Long rest " + formatTime(RestTimer.longRestSeconds.toLong()),
                     onClick = onLongRest,
-                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White),
-                ) { Text("Long rest " + formatTime(RestTimer.longRestSeconds.toLong()), fontSize = 16.sp) }
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                    container = OverlayPanel,
+                )
                 // End opens the stats page. The "Finish workout" button is there.
-                Button(
+                QuietButton(
+                    "End",
                     onClick = onStats,
-                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White),
-                ) { Text("End", fontSize = 16.sp) }
+                    modifier = Modifier.widthIn(min = 104.dp).heightIn(min = 56.dp),
+                    container = OverlayPanel,
+                )
             }
         }
     }
 }
 
+/** A control on the timer. It must be easy to see on black, on a gradient and on a GIF. */
+private val OverlayPanel = PanelHigh.copy(alpha = 0.85f)
+
+/** The time in the middle of the ring. */
+@Composable
+private fun BigTime(text: String, color: Color, size: TextUnit) {
+    Text(
+        text,
+        color = color,
+        fontSize = size,
+        fontFamily = Display,
+        fontWeight = FontWeight.SemiBold,
+        style = TextStyle(fontFeatureSettings = TABULAR),
+        maxLines = 1,
+        softWrap = false,
+    )
+}
+
 @Composable
 private fun ProgressRing(progress: Float, color: Color, modifier: Modifier) {
     Canvas(modifier) {
-        val stroke = 10.dp.toPx()
+        val stroke = 12.dp.toPx()
         val topLeft = Offset(stroke / 2, stroke / 2)
         val arcSize = Size(size.width - stroke, size.height - stroke)
-        drawArc(Color(0xFF1F2937), -90f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
-        drawArc(color, -90f, 360f * progress, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+        // White with low alpha: the track shows on each background.
+        drawArc(Color.White.copy(alpha = 0.12f), -90f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
+        if (progress > 0f) {
+            drawArc(color, -90f, 360f * progress, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+        }
     }
 }
 
